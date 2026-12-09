@@ -37,13 +37,13 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, target: win32-x64 }
-          - { os: macos-15, target: darwin-arm64 }
+          - { os: macos-26, target: darwin-arm64 }
           - { os: ubuntu-24.04, target: linux-x64 }
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     env:
-      # macOS 14 runners retired on 2026-11-02; building on macOS 15 keeps the same floor the
-      # 0.4.1 binaries had (LC_BUILD_VERSION minos 14.0) instead of inheriting the host's 15.0.
+      # macOS 14 runners retired on 2026-11-02; building on macOS 26 keeps the same floor the
+      # 0.4.1 binaries had (LC_BUILD_VERSION minos 14.0) instead of inheriting the host's SDK floor.
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     permissions:
       contents: write # create/upload GitHub Release assets on tag builds
