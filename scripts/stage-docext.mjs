@@ -21,6 +21,13 @@ const ORT_FILES = {
   darwin: ["libonnxruntime.1.dylib"],
   linux: ["libonnxruntime.so.1"],
 };
+const WIN_VCRUNTIME_FILES = [
+  "msvcp140.dll",
+  "msvcp140_1.dll",
+  "msvcp140_atomic_wait.dll",
+  "vcruntime140.dll",
+  "vcruntime140_1.dll",
+];
 
 function resolveOverrideDir() {
   const raw = process.env.CITEMINE_DOCEXT_DIR?.trim();
@@ -86,6 +93,12 @@ function copyRuntime(runtime, target) {
         `No ${name} beside ${runtime.binary}: reinstall ${platformName} (yarn install) or rebuild CITEMINE_DOCEXT_DIR`,
       );
     copyFileSync(from, join(target, name));
+  }
+  if (process.platform === "win32") {
+    for (const name of WIN_VCRUNTIME_FILES) {
+      const from = join(dirname(runtime.binary), name);
+      if (existsSync(from)) copyFileSync(from, join(target, name));
+    }
   }
   if (process.platform === "darwin") execFileSync("codesign", ["--force", "--sign", "-", binary], { stdio: "pipe" });
   // The staged addon opens the staged ONNX Runtime and runs a one-node model: ORT loads only on first

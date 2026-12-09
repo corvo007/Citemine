@@ -19,7 +19,13 @@ jobs:
       - run: yarn --cwd frontend install --frozen-lockfile && yarn --cwd frontend build
       - run: node scripts/build-sea.mjs --zip
       - run: node scripts/smoke.mjs "$(ls release-sea/citemine-*.* | head -1)"
+      - run:
+          name: First-use local model download smoke (Linux)
+          command: node scripts/smoke-model-download.mjs "$(ls release-sea/citemine-*.* | head -1)"
       - run: yarn --cwd desktop install --frozen-lockfile && yarn --cwd desktop package
+      - run:
+          name: Report package sizes
+          command: ls -lh release-sea/ release-desktop/
       - store_artifacts:
           path: release-desktop
           destination: desktop-linux-x64
@@ -44,7 +50,17 @@ jobs:
           name: Smoke test
           shell: bash.exe
           command: node scripts/smoke.mjs "$(ls release-sea/citemine-*.* | head -1)"
+      - run:
+          name: First-use local model download smoke (Windows)
+          shell: bash.exe
+          command: node scripts/smoke-model-download.mjs "$(ls release-sea/citemine-*.* | head -1)"
       - run: yarn --cwd desktop install --frozen-lockfile; yarn --cwd desktop package
+      - run:
+          name: Report package sizes
+          command: |
+            Get-ChildItem release-sea, release-desktop -File |
+              Select-Object Name, @{Name="MB";Expression={[math]::Round($_.Length / 1MB, 2)}} |
+              Format-Table -AutoSize
       - store_artifacts:
           path: release-desktop
           destination: desktop-win32-x64
