@@ -73,6 +73,7 @@ export function RunActions({
             <Button
               variant="danger"
               icon={Square}
+              data-telemetry-id="dr_stop"
               onClick={() => {
                 setConfirming(false);
                 onStop();
@@ -90,7 +91,7 @@ export function RunActions({
           </Button>
         ))}
       {phase !== "running" && phase !== "stopping" && (
-        <Button variant="soft" icon={Plus} onClick={onNewResearch}>
+        <Button variant="soft" icon={Plus} data-telemetry-id="dr_new_research" onClick={onNewResearch}>
           {t("dr.newResearch")}
         </Button>
       )}
@@ -136,13 +137,13 @@ export function RunEndNotice({
   const { t } = useTranslation();
   const resume =
     resumable && onResume != null ? (
-      <Button variant="soft" icon={RotateCcw} onClick={onResume}>
+      <Button variant="soft" icon={RotateCcw} data-telemetry-id="dr_resume" onClick={onResume}>
         {t("dr.resume")}
       </Button>
     ) : null;
   if (error != null) {
     return (
-      <ErrorNotice title={t("dr.failedTitle")} message={error}>
+      <ErrorNotice title={t("dr.failedTitle")} where="dr_run" message={error}>
         {resume}
       </ErrorNotice>
     );

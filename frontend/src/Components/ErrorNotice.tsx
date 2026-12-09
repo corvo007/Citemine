@@ -8,11 +8,17 @@ import { cn } from "./Ui";
 /** A failure shown in full where the run's content goes, with what the user can do about it beside it. */
 export function ErrorNotice({
   title,
+  where,
+  errorCode: explicitErrorCode,
   message,
   children,
   className,
 }: {
   title: string;
+  /** Stable telemetry location name (defaults to `title` when omitted). */
+  where?: string;
+  /** Explicit machine error code when `message` is a plain string (avoids collapsing to `"custom"`). */
+  errorCode?: string;
   message: UiMessage;
   /** The actions that answer this failure. */
   children?: ReactNode;
@@ -20,8 +26,10 @@ export function ErrorNotice({
 }) {
   useTranslation();
   const text = messageText(message);
+  const resolvedErrorCode = explicitErrorCode ?? (typeof message === "string" ? "custom" : message.key);
+  const locationKey = where ?? title;
   // Once per failure shown, not per render.
-  useEffect(() => reportShownError(title, text), [title, text]);
+  useEffect(() => reportShownError(locationKey, resolvedErrorCode), [locationKey, resolvedErrorCode]);
   return (
     <div
       role="alert"

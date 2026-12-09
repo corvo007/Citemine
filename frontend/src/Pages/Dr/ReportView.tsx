@@ -280,6 +280,7 @@ export function ReportView({
         {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
         <div
           ref={columnRef}
+          data-telemetry-section="dr_report"
           className={cn("mx-auto flex max-w-4xl gap-8 pt-6", boxShown ? "pb-28" : "pb-6 max-sm:pb-16")}
         >
           <div className={cn("min-w-0 flex-1", report.length > 0 && outline.length > 1 && "max-w-[76ch]")}>

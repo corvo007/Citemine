@@ -6,10 +6,10 @@ import { isDesktopApp } from "@/Lib/Platform";
 import type { ClientEvent, EventProperties, TelemetryAction, TelemetryStatus } from "@/Types/Telemetry";
 
 /**
- * The page's side of telemetry. The daemon owns the switch and the sending: the page loads status on
- * mount, reports what happens in it (pages opened, clicks, exports, failed requests) in batches, and
- * sends its own crash reports, with breadcrumbs of what the user did, through the daemon
- * (/api/telemetry/sentry), which forwards them only while telemetry is on.
+ * The page's side of telemetry and error reporting. The daemon owns the usage switch and sending: the
+ * page loads status on mount, reports usage events (pages opened, clicks, exports, shown errors) in
+ * batches while usage telemetry is on (`status.active`), and sends its own crash reports through the
+ * daemon (`/api/telemetry/sentry`) whenever Sentry is active (`status.sentry != null`).
  */
 
 interface TelemetryState {
@@ -50,8 +50,8 @@ function applyCrashReporting(status: TelemetryStatus): void {
         Sentry.httpClientIntegration({ failedRequestStatusCodes: [[500, 599]] }),
         Sentry.extraErrorDataIntegration({ depth: 5 }),
       ],
-      dataCollection: { userInfo: true, httpHeaders: true, urlQueryParams: true },
-      initialScope: { user: { id: status.sentry.installId } },
+      dataCollection: { userInfo: true, httpHeaders: false, urlQueryParams: false },
+      initialScope: { user: { id: status.sentry.installId }, tags: { session_id: status.sentry.sessionId } },
       beforeSend: (event) => ({
         ...event,
         tags: { ...event.tags, client: clientKind(), route: routeShape() },
@@ -84,9 +84,11 @@ export function reportRenderError(error: Error, componentStack?: string | null):
 }
 
 /** A failure the page showed the user (an error notice), as a breadcrumb and an event. */
-export function reportShownError(where: string, message: string): void {
-  if (crashReportingOn) Sentry.addBreadcrumb({ category: "ui.error", level: "error", message: `${where}: ${message}` });
-  trackClientEvent("error_shown", { where, message });
+export function reportShownError(where: string, errorCode = "unknown"): void {
+  if (crashReportingOn) {
+    Sentry.addBreadcrumb({ category: "ui.error", level: "error", message: `${where}: ${errorCode}` });
+  }
+  trackClientEvent("error_shown", { where, error_code: errorCode });
 }
 
 // ── Page events, batched ──
@@ -127,10 +129,9 @@ function pageProperties(): EventProperties {
   return {
     client: clientKind(),
     route: routeShape(),
-    path: window.location.pathname,
     language: document.documentElement.lang || navigator.language,
     viewport: `${window.innerWidth}x${window.innerHeight}`,
-    theme: document.documentElement.dataset["theme"] ?? null,
+    theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
   };
 }
 

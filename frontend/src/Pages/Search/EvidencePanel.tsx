@@ -270,6 +270,7 @@ export function EvidencePanel({
     <aside
       ref={root}
       data-testid="search-evidence-panel"
+      data-telemetry-section="search_evidence"
       className={cn(
         "flex min-h-0 min-w-0 flex-col bg-paper",
         main
@@ -383,12 +384,7 @@ export function EvidencePanel({
             computeItemKey={(_index, row) => (row.kind === "item" ? row.item.contextId : "unread-fold")}
             itemContent={(_index, row) =>
               row.kind === "unread" ? (
-                <UnreadFold
-                  count={row.count}
-                  open={showUnread}
-                  explaining={explainingUnread}
-                  onToggle={toggleUnread}
-                />
+                <UnreadFold count={row.count} open={showUnread} explaining={explainingUnread} onToggle={toggleUnread} />
               ) : (
                 itemRow(row.item)
               )

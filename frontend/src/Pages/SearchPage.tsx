@@ -21,7 +21,12 @@ import { runRefusalSection } from "@/Lib/RunRefusal";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/Features/Export/Document";
 import { stripLeadingTitle } from "@/Lib/Outline";
 import { useCitedDrawer } from "@/Components/ReferenceInspector";
-import { PREFERENCE_LABEL_KEYS, SAMPLE_QUESTION_KEYS, modeLabelKey, type QuickSearchMode } from "./Search/ComposerOptions";
+import {
+  PREFERENCE_LABEL_KEYS,
+  SAMPLE_QUESTION_KEYS,
+  modeLabelKey,
+  type QuickSearchMode,
+} from "./Search/ComposerOptions";
 import { IdleState } from "@/Components/IdleState";
 import { LocalModelsProgress } from "@/Features/LocalModels/LocalModelsProgress";
 import { RunEndNotice, RunStatusPanel, formatElapsed } from "./Search/RunStatus";
@@ -543,7 +548,7 @@ export function SearchPage() {
               />
               {isPreflightRefused && (
                 <div className="mx-auto mt-4 w-full max-w-3xl">
-                  <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                  <ErrorNotice title={t("settings.runRefusedTitle")} where="search_refused" message={connectionError}>
                     <SettingsLink section={refusalSection} />
                   </ErrorNotice>
                 </div>
@@ -627,11 +632,11 @@ export function SearchPage() {
                 )
               ) : connectionError != null && refusalSection != null ? (
                 // Refused before it started: settings it needs are missing, which only Settings can fix.
-                <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                <ErrorNotice title={t("settings.runRefusedTitle")} where="search_refused" message={connectionError}>
                   <SettingsLink section={refusalSection} />
                 </ErrorNotice>
               ) : connectionError != null ? (
-                <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
+                <ErrorNotice title={t("errors.runStateTitle")} where="search_stream" message={connectionError}>
                   <BackendRestart message={connectionError} />
                   <Button icon={RefreshCw} onClick={routeQueryId != null ? recoverRun : runSearch}>
                     {routeQueryId != null ? t("errors.reconnect") : t("common.retry")}

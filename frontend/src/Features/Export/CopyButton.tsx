@@ -14,7 +14,10 @@ type CopyWrite = () => Promise<CopyResult | void>;
  * it is not (the browser refused, the page lost focus) until the next try. `notice` is what a copy
  * that succeeded still reports, such as a figure copied as its source.
  */
-export function useCopy(onCopied?: () => void): {
+export function useCopy(
+  onCopied?: () => void,
+  onFailed?: () => void,
+): {
   copied: boolean;
   error: UiMessage | null;
   notice: UiMessage | null;
@@ -35,9 +38,13 @@ export function useCopy(onCopied?: () => void): {
           onCopied?.();
           window.setTimeout(() => setCopied(false), 1600);
         })
-        .catch((err: unknown) => setError(readError(err)));
+        .catch((err: unknown) => {
+          setError(readError(err));
+          onFailed?.();
+        });
     } catch (err) {
       setError(readError(err));
+      onFailed?.();
     }
   };
   return { copied, error, notice, copy };
@@ -49,8 +56,9 @@ export function useCopy(onCopied?: () => void): {
  */
 export function CopyButton({ label, write, surface }: { label: string; write: CopyWrite; surface: ExportSurface }) {
   const { t } = useTranslation();
-  const { copied, error, notice, copy } = useCopy(() =>
-    trackClientEvent("export_completed", { format: "copy", surface }),
+  const { copied, error, notice, copy } = useCopy(
+    () => trackClientEvent("export_completed", { format: "copy", surface }),
+    () => trackClientEvent("export_failed", { format: "copy", surface }),
   );
   return (
     <>
@@ -64,7 +72,13 @@ export function CopyButton({ label, write, surface }: { label: string; write: Co
           {messageText(notice)}
         </span>
       )}
-      <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={() => copy(write)}>
+      <Button
+        size="xs"
+        variant="ghost"
+        icon={copied ? Check : Copy}
+        data-telemetry-id={`copy_${surface}`}
+        onClick={() => copy(write)}
+      >
         {copied ? t("search.copied") : label}
       </Button>
     </>

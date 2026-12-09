@@ -86,6 +86,7 @@ export function FeedbackButtons({
         label={t("feedback.up")}
         icon={ThumbsUp}
         size="xs"
+        data-telemetry-id="feedback_thumbs_up"
         className={cn(current?.rating === "up" && "text-accent-ink")}
         aria-pressed={current?.rating === "up"}
         onClick={() => open("up")}
@@ -94,6 +95,7 @@ export function FeedbackButtons({
         label={t("feedback.down")}
         icon={ThumbsDown}
         size="xs"
+        data-telemetry-id="feedback_thumbs_down"
         className={cn(current?.rating === "down" && "text-danger")}
         aria-pressed={current?.rating === "down"}
         onClick={() => open("down")}
@@ -109,7 +111,7 @@ export function FeedbackButtons({
             <Button size="sm" variant="ghost" onClick={() => setRating(null)} disabled={sending}>
               {t("common.cancel")}
             </Button>
-            <Button size="sm" variant="primary" onClick={send} loading={sending}>
+            <Button size="sm" variant="primary" data-telemetry-id="feedback_submit" onClick={send} loading={sending}>
               {t("feedback.send")}
             </Button>
           </>

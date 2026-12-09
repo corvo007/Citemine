@@ -205,7 +205,7 @@ export function McpClientsPanel({ compact = false, onStatusChange, onSuccess, on
   const anyBusy = busyIds.size > 0;
 
   return (
-    <div className="space-y-3">
+    <div data-telemetry-section="settings_mcp" className="space-y-3">
       {!compact ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs leading-relaxed text-muted">{t("settings.mcpRestartTip")}</p>
@@ -216,6 +216,7 @@ export function McpClientsPanel({ compact = false, onStatusChange, onSuccess, on
                 size="xs"
                 icon={Plug}
                 disabled={anyBusy || loading}
+                data-telemetry-id="mcp_install_all"
                 onClick={() => void runBatchInstall(batchTargets)}
               >
                 {t("settings.mcpInstallAll", { count: batchTargets.length })}
@@ -242,6 +243,7 @@ export function McpClientsPanel({ compact = false, onStatusChange, onSuccess, on
               size="xs"
               icon={Plug}
               disabled={anyBusy || loading}
+              data-telemetry-id="mcp_install_all"
               onClick={() => void runBatchInstall(batchTargets)}
             >
               {t("settings.mcpInstallAll", { count: batchTargets.length })}
@@ -295,6 +297,7 @@ export function McpClientsPanel({ compact = false, onStatusChange, onSuccess, on
                         size="xs"
                         icon={Plug}
                         disabled={isBusy}
+                        data-telemetry-id="mcp_install_client"
                         onClick={() => void runAction(client, "install")}
                       >
                         {t("settings.mcpInstall")}

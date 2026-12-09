@@ -56,7 +56,7 @@ export function UploadPanel({
     finished.cancelled === 0;
 
   return (
-    <div className="p-4">
+    <div data-telemetry-section="papers_upload" className="p-4">
       {libraries.length > 0 && (
         <div className="mb-2">
           <LibraryPicker
@@ -92,6 +92,7 @@ export function UploadPanel({
       >
         <button
           type="button"
+          data-telemetry-id="upload_pick_files"
           onClick={onPick}
           disabled={state.running || !canUpload}
           className="flex w-full flex-col items-center gap-1 rounded-md py-2 text-center hover:bg-surface-2 disabled:cursor-not-allowed"
@@ -115,6 +116,7 @@ export function UploadPanel({
               size="xs"
               icon={X}
               disabled={state.cancelled}
+              data-telemetry-id="upload_cancel"
               onClick={onCancel}
               className="text-danger"
             >

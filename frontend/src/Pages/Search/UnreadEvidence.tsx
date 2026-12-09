@@ -54,6 +54,7 @@ export function UnreadFold({
     <button
       type="button"
       data-testid="unread-evidence-fold"
+      data-telemetry-id="toggle_unread_evidence"
       aria-expanded={open}
       onClick={onToggle}
       className={cn(

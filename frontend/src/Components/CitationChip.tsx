@@ -199,15 +199,11 @@ export function CitationChip({
                     {preview.quartile}
                   </Badge>
                 )}
-                {preview.year != null && (
-                  <span className="font-mono text-[11px] text-muted">{preview.year}</span>
-                )}
+                {preview.year != null && <span className="font-mono text-[11px] text-muted">{preview.year}</span>}
               </div>
             </div>
 
-            <div className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-ink">
-              {preview.title}
-            </div>
+            <div className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-ink">{preview.title}</div>
 
             {preview.journal != null && (
               <div className="mt-1 truncate text-[11px] italic text-muted">{preview.journal}</div>
@@ -248,6 +244,7 @@ export function CitationChip({
         className={cn(className, CURRENT_CHIP)}
         aria-label={ariaLabel}
         data-citation={onOpen != null ? "" : undefined}
+        data-telemetry-id="open_citation"
       >
         <span className="sr-only">[</span>
         {label}

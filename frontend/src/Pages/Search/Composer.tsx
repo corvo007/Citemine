@@ -247,6 +247,7 @@ export function SearchComposer({
   return (
     <div
       ref={boxRef}
+      data-telemetry-section="search_composer"
       className="mx-auto w-full max-w-3xl rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft"
     >
       <MentionChips cited={mention.cited} onRemove={mention.remove} className="px-4 pt-3" />

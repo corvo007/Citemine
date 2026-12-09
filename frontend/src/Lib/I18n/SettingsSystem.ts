@@ -71,7 +71,7 @@ export const settingsSystemStrings = {
     aboutPrivacyDesc: "检索与生成请求由本机直接发往您配置的模型与文献服务。",
     aboutTelemetryLabel: "协助改进 CiteMine",
     aboutTelemetryHint:
-      "自动发送基本运行诊断与崩溃信息，帮助我们持续提升产品稳定性与使用体验。您可随时关闭此选项，或通过环境变量 CITEMINE_TELEMETRY_DISABLED=1 禁用。",
+      "自动发送基本使用与运行诊断数据，帮助我们持续改进产品体验。您可随时关闭此选项，或通过环境变量 CITEMINE_TELEMETRY_DISABLED=1 禁用。",
     aboutTelemetryEnvOff: "已由环境变量 {{name}} 禁用。",
     aboutTelemetryUnconfigured: "当前本地构建版本未启用诊断数据上报。",
     mcpTitle: "一键接入本机 AI 助手 (MCP)",
@@ -175,7 +175,7 @@ export const settingsSystemStrings = {
     aboutPrivacyDesc: "Search and generation requests are sent directly from this device to the model and literature services you configure.",
     aboutTelemetryLabel: "Help improve CiteMine",
     aboutTelemetryHint:
-      "Automatically share diagnostic and crash information to help improve stability and product experience. You can turn this off at any time or set CITEMINE_TELEMETRY_DISABLED=1.",
+      "Automatically share basic usage and diagnostic data to help improve product experience. You can turn this off at any time or set CITEMINE_TELEMETRY_DISABLED=1.",
     aboutTelemetryEnvOff: "Disabled by environment variable {{name}}.",
     aboutTelemetryUnconfigured: "Diagnostic reporting is not active in this local build.",
     mcpTitle: "Connect Local AI Assistants (MCP)",

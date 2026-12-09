@@ -79,7 +79,7 @@ export function ZoteroPanel({
   };
 
   return (
-    <div className="space-y-2.5 border-t border-line p-4">
+    <div data-telemetry-section="papers_zotero" className="space-y-2.5 border-t border-line p-4">
       <PanelHeading
         trailing={
           <IconButton
@@ -95,10 +95,22 @@ export function ZoteroPanel({
       </PanelHeading>
       <ZoteroStatusLines view={status} bridge foldHint />
       <div className="grid grid-cols-2 gap-2">
-        <Button size="xs" icon={Download} disabled={task.state.running} onClick={() => openForm("import")}>
+        <Button
+          size="xs"
+          icon={Download}
+          disabled={task.state.running}
+          data-telemetry-id="zotero_import"
+          onClick={() => openForm("import")}
+        >
           {t("zotero.import")}
         </Button>
-        <Button size="xs" icon={RefreshCcw} disabled={task.state.running} onClick={() => openForm("sync")}>
+        <Button
+          size="xs"
+          icon={RefreshCcw}
+          disabled={task.state.running}
+          data-telemetry-id="zotero_sync"
+          onClick={() => openForm("sync")}
+        >
           {t("zotero.sync")}
         </Button>
       </div>

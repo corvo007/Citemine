@@ -47,52 +47,52 @@ export default function App() {
     <>
       <ConnectionGate />
       <Routes key={sessionGeneration}>
-      <Route path="/onboarding" element={<OnboardingPage />} />
-      <Route element={<Layout />}>
-        <Route index element={<Navigate to="/search" replace />} />
-        <Route
-          path="/search"
-          element={
-            <RequireConfigured>
-              <SearchPage />
-            </RequireConfigured>
-          }
-        />
-        <Route
-          path="/search/:id"
-          element={
-            <RequireConfigured>
-              <SearchPage />
-            </RequireConfigured>
-          }
-        />
-        <Route
-          path="/dr"
-          element={
-            <RequireConfigured>
-              <DrPage />
-            </RequireConfigured>
-          }
-        />
-        <Route
-          path="/dr/:id"
-          element={
-            <RequireConfigured>
-              <DrPage />
-            </RequireConfigured>
-          }
-        />
-        <Route
-          path="/papers"
-          element={
-            <RequireConfigured>
-              <PapersPage />
-            </RequireConfigured>
-          }
-        />
-        <Route path="/settings" element={<SettingsPage />} />
-      </Route>
-    </Routes>
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route element={<Layout />}>
+          <Route index element={<Navigate to="/search" replace />} />
+          <Route
+            path="/search"
+            element={
+              <RequireConfigured>
+                <SearchPage />
+              </RequireConfigured>
+            }
+          />
+          <Route
+            path="/search/:id"
+            element={
+              <RequireConfigured>
+                <SearchPage />
+              </RequireConfigured>
+            }
+          />
+          <Route
+            path="/dr"
+            element={
+              <RequireConfigured>
+                <DrPage />
+              </RequireConfigured>
+            }
+          />
+          <Route
+            path="/dr/:id"
+            element={
+              <RequireConfigured>
+                <DrPage />
+              </RequireConfigured>
+            }
+          />
+          <Route
+            path="/papers"
+            element={
+              <RequireConfigured>
+                <PapersPage />
+              </RequireConfigured>
+            }
+          />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+      </Routes>
     </>
   );
 }
@@ -135,7 +135,7 @@ function RequireConfigured({ children }: { children: ReactNode }) {
 
   if (settings == null && error != null) {
     return (
-      <ErrorNotice className="m-6 max-w-2xl" title={t("errors.settingsTitle")} message={error}>
+      <ErrorNotice className="m-6 max-w-2xl" title={t("errors.settingsTitle")} where="settings_load" message={error}>
         <div className="flex flex-wrap gap-2">
           <Button variant="soft" icon={RefreshCw} onClick={() => void load()}>
             {t("common.retry")}

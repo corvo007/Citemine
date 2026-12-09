@@ -51,6 +51,7 @@ export function WordExportButton({
         loading={exporting}
         disabled={disabled}
         compact={compact}
+        data-telemetry-id={`export_word_${surface}`}
         onClick={exportWord}
       >
         {t("export.word")}

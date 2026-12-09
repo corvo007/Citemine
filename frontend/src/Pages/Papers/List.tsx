@@ -174,7 +174,7 @@ export function ListFailed({ message, onRetry }: { message: UiMessage; onRetry: 
   const { t } = useTranslation();
   return (
     <div className="flex h-full items-center justify-center p-6">
-      <ErrorNotice className="max-w-lg" title={t("papers.listFailed")} message={message}>
+      <ErrorNotice className="max-w-lg" title={t("papers.listFailed")} where="papers_list" message={message}>
         <Button icon={RefreshCw} onClick={onRetry}>
           {t("common.retry")}
         </Button>

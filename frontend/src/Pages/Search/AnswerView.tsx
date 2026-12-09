@@ -61,7 +61,7 @@ export function AnswerView({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="w-full">
+    <div data-telemetry-section="search_answer" className="w-full">
       <header className="mb-5 border-b border-line pb-4">
         <h1 className="whitespace-pre-line font-serif text-xl font-semibold leading-snug tracking-tight text-ink">
           {runName}

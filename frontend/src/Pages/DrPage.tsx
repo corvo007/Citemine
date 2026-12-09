@@ -416,7 +416,7 @@ export function DrPage() {
               </div>
               {isPreflightRefused && (
                 <div className="mt-4">
-                  <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                  <ErrorNotice title={t("settings.runRefusedTitle")} where="dr_refused" message={connectionError}>
                     <SettingsLink section={refusalSection} />
                   </ErrorNotice>
                 </div>
@@ -489,12 +489,12 @@ export function DrPage() {
                   />
                 )}
                 {connectionError != null && refusalSection != null ? (
-                  <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                  <ErrorNotice title={t("settings.runRefusedTitle")} where="dr_refused" message={connectionError}>
                     <SettingsLink section={refusalSection} />
                   </ErrorNotice>
                 ) : (
                   connectionError != null && (
-                    <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
+                    <ErrorNotice title={t("errors.runStateTitle")} where="dr_stream" message={connectionError}>
                       <BackendRestart message={connectionError} />
                       {routeQueryId != null ? (
                         <Button variant="soft" icon={RefreshCw} onClick={recoverRun}>
@@ -509,7 +509,7 @@ export function DrPage() {
                   )
                 )}
                 {actionError != null && (
-                  <ErrorNotice title={t("errors.actionFailed")} message={actionError}>
+                  <ErrorNotice title={t("errors.actionFailed")} where="dr_action" message={actionError}>
                     {actionRefusalSection != null && <SettingsLink section={actionRefusalSection} />}
                   </ErrorNotice>
                 )}

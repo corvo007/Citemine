@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 function RenderFailure({ error, className, onRetry }: { error: Error; className?: string; onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <ErrorNotice className={className} title={t("errors.renderTitle")} message={error.message}>
+    <ErrorNotice className={className} title={t("errors.renderTitle")} where="render_boundary" message={error.message}>
       <Button variant="soft" icon={RotateCcw} onClick={onRetry}>
         {t("common.retry")}
       </Button>
