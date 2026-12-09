@@ -22,7 +22,6 @@ on:
     branches: ["codex/core-frontend"]
     paths:
       - "scripts/**"
-      - "packages/docext/**"
       - ".github/workflows/package.yml"
       - "src/**"
       - "frontend/**"
@@ -56,29 +55,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: |
-          yarn install --frozen-lockfile
-          # Build from source before the matching platform version is published.
-          npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
-
-      - name: Install native build tools (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake build-essential pkg-config libcurl4-openssl-dev
-
-      - name: Cache native dependencies
-        uses: actions/cache@v5
-        with:
-          path: packages/docext/native/lib
-          key: docext-deps-v5-${{ matrix.target }}-ort1.31.1-mupdf1.27.0
-
-      - name: Build matching docext native runtime
-        working-directory: packages/docext
-        run: |
-          node scripts/setup-deps.mjs
-          yarn build:native
-          node scripts/smoke-test.mjs
+        run: yarn install --frozen-lockfile
 
       # Single-executable (SEA) build — one citemine(.exe) with the JS embedded
       # (postject), staged beside resources + node_modules. macOS code-signing is in

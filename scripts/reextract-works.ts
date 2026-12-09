@@ -168,7 +168,7 @@ function pacer(ms: number): () => Promise<void> {
 function fetchCache(): FetchCacheOptions | undefined {
   try {
     const git = (...a: string[]) => execFileSync("git", a, { encoding: "utf8" });
-    const trees = ["src", "packages/docext/src"];
+    const trees = ["src", "package.json"];
     const state = [git("rev-parse", ...trees.map((t) => `HEAD:${t}`)), git("diff", "HEAD", "--", ...trees)];
     state.push(git("status", "--porcelain", "--", ...trees));
     const version = createHash("sha256").update(state.join("\n")).digest("hex");

@@ -25,7 +25,7 @@ CiteMine 是面向药学与生物医学研究者的跨源证据检索引擎，�
 | 你要改什么 | 需要什么 |
 |---|---|
 | TypeScript、前端、提示词、提供方 | Node.js 24 与 yarn 1；原生依赖全部走 npm 预编译包（better-sqlite3、LanceDB、`@citemine/docext-{darwin-arm64,linux-x64,win32-x64}`） |
-| `packages/docext/native/` 的 C++ 代码 | 另需 cmake 与 C++ 编译器，先执行 `packages/docext/scripts/setup-deps.mjs`（下载 ONNX Runtime 与 NCNN、从源码编译 MuPDF） |
+| `@citemine/docext` 原生 C++ 代码 | 源码在独立仓库 `https://github.com/corvo007/docext`，CiteMine 仅经 npm 预编译包引入（只需 Node.js 与 yarn） |
 
 darwin-x64、linux-arm64 与 win32-arm64 没有预编译包，只能从源码编译。本地模型权重不随仓库分发：应用按 `resources/local-models.json` 在首次使用时下载，开发环境下载到 `data/models/`，`yarn setup` 不需要取模型。
 
@@ -53,7 +53,7 @@ yarn test:frontend    # 前端单元测试
 
 - Node.js（以 tsx 运行 TypeScript），**不使用 Bun**；包管理器 yarn 1。
 - 存储只用 SQLite（better-sqlite3，元数据与 FTS5）与 LanceDB（向量），**不引入 Redis、Postgres、消息队列、Elasticsearch**。
-- Embedding、Reranker 与大语言模型一律走 API；本地 PDF 提取用 `@citemine/docext`（源码在 `packages/docext/`，C++ 原生插件）。
+- Embedding、Reranker 与大语言模型一律走 API；本地 PDF 提取用 `@citemine/docext`（独立仓库 `https://github.com/corvo007/docext`，经 npm 预编译包引入）。
 - 本地模型（版面、表格、字形、语篇）一律经 docext 内置的 ONNX Runtime 运行，不另引推理运行时。
 - LanceDB 版本停在 0.26.2；`table.optimize()` 追加的增量索引不会与主索引合并，需要合并时用 `createIndex({ replace: true })` 重建。
 
@@ -179,4 +179,4 @@ yarn test:frontend    # 前端单元测试
 
 ## 目录专属规范
 
-读取对应目录的文件时自动加载：`packages/docext/`（原生插件）、`desktop/`（Electron 壳）、`website/`（宣传页与用户文档站）、`video/`（宣传视频）、`src/Services/Query/`（代理循环与前缀缓存）、`src/Providers/`（提供方扩展）、`src/Providers/Domain/`（领域数据库）、`scripts/`（构建脚本）。
+读取对应目录的文件时自动加载：`desktop/`（Electron 壳）、`website/`（宣传页与用户文档站）、`src/Services/Query/`（代理循环与前缀缓存）、`src/Providers/`（提供方扩展）、`src/Providers/Domain/`（领域数据库）、`scripts/`（构建脚本）。

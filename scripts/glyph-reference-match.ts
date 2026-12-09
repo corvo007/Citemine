@@ -5,8 +5,8 @@
  * with every glyph of that family, rendered at the inventory's size and aligned at the origin. Two
  * versions of one design overlap almost exactly while different letters of the same font do not, so
  * this is far safer than matching against unrelated fonts. Writes <outDir>/part-0.json (inventory
- * part format, `best` = proposed character) for review sheets; verified rows go into
- * packages/docext/src/glyph-map.ts.
+ * part format, `best` = proposed character) for review sheets; verified rows go into the docext repo
+ * (src/glyph-map.ts).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

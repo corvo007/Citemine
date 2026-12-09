@@ -91,12 +91,12 @@
 - **桌面版**（`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`、`2026-12-05-local-models-first-use-download.md`、`docs/reports/2026-11-22-desktop-first-install-oobe.md`）：三平台首装冒烟、模型首次使用按需下载与 macOS ULMO 瘦身打包已落地并归档；剩余消费级 x64 Windows 实测、Windows / Linux 与国内网络模型下载实测、阶段 3 自动更新、Linux `manylinux_2_28` 构建接入、Windows 附带 VC++ 运行库、§8.4 其余待定项及未排期的 Tauri 壳原型。
 - **开源发布**（`docs/plans/2026-11-23-open-source-release.md`、`2026-11-24-public-docs-website.md`）：已定完全开源与双仓分离方案，docext 0.5.1 原生 API 对齐、模型迁至 Hugging Face（去 Git LFS）、中英双语官网与文档站（`website/`，含样例报告与环境变量页）及公开版 `CLAUDE.public.md` 已就绪；剩余清理源码及各子目录 `CLAUDE.md` 对私有 `docs/` 的引用、密钥扫描、核对站点剩余文案细节与部署、补充免编译原生库 CI，以及致谢与上游署名（`docs/research/2026-12-05-credits-and-references.md` §4，含一处 CC BY-NC 许可证冲突待定）。
 - **远程部署（双机接力阶段 1）**（`docs/plans/2026-11-23-multi-device-sync-design.md`）：单服务器远程部署与鉴权已实施并修订；剩余执行 §5 阶段 1 验收、按 token 方案更新 §4.1 文档，以及未排期的移动端 PWA 与同步盘数据目录风险提示（阶段 2 S3 同步搁置）。
-- **统一推理运行时**（`docs/plans/2026-12-01-unified-inference-runtime.md`、`docs/reports/2026-12-02-unified-ort-review.md`）：四个本地模型已统一收口至 docext 内置 ORT 1.31.1，docext 0.5.1 三平台构建与冒烟全绿并已合入 `main`；剩余待 GitHub Actions 额度恢复后发布含生命周期修复的 docext 0.5.2。
-- **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`、`docs/reports/2026-12-08-telemetry-review.md`）：极简静默方案（Sentry + Mixpanel + R2 collector）、本机展开原生崩溃与 12-08 联合审查第 1–8、10–13 项及环境变量收口均已合入 `main`；剩余随 docext 发版交付原生崩溃后端、核对第 9 项发行包原生符号、配置三方服务与 CI secrets（§8.5）、collector 部署时核对 CPU 上限与预算数值、Windows / Linux 原生崩溃复测、跨境告知口径及 §11 待定项。
+- **统一推理运行时**（`docs/plans/2026-12-01-unified-inference-runtime.md`、`docs/reports/2026-12-02-unified-ort-review.md`）：四个本地模型已统一收口至 docext 内置 ORT 1.31.1，`docext 0.5.2` 已拆分至独立公开仓库 `corvo007/docext` 并发布三平台 npm 包，本项主体完成。
+- **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`、`docs/reports/2026-12-08-telemetry-review.md`）：极简静默方案（Sentry + Mixpanel + R2 collector）、本机展开原生崩溃与 12-08 联合审查第 1–8、10–13 项及环境变量收口均已合入 `main`，`docext 0.5.2` 已发版并上传三平台原生调试符号至 Sentry `corvo007/citemine`；剩余核对第 9 项发行包原生符号、配置三方服务与 CI secrets（§8.5）、collector 部署时核对 CPU 上限与预算数值、Windows / Linux 原生崩溃复测、跨境告知口径及 §11 待定项。
 - **机构代理预设**（`docs/plans/2026-11-30-institution-proxy-presets.md`）：扩展 v0.5.0 高校预设、自定义代理还原与 SSO 登录墙检测已实施并通过离线验证；剩余登录中国药科大学 WebVPN 真机实测 Nature / Springer / Wiley 自动回退后归档。
 - **新手引导重设计**（`docs/plans/2026-11-30-onboarding-redesign.md`）：三平台固定安装/遥测目录、数据目录切换、全局 HTTP/SOCKS5 代理热更新、4 步首启与分家模型校验及空库示例题已实施并通过离线验证；剩余干净空库真机首搜与国内网络下载实测后归档。
 - **快搜与 DR 提速**（`docs/reports/2026-12-07-dr-and-quick-search-latency-work.md`）：Tier 1 并发与流水线优化、六项主路径提速、截断续写、去终止栅栏、子节失败隔离、两阶段判读与修订阶段重构均已落地并归档；剩余跑一轮含调研入库的端到端完整 DR，验证搜索截止与获取重叠收益并观察子节重试率。
-- **YouTube 宣传片**（`docs/plans/2026-12-05-youtube-promo-video.md`）：81.4 秒 11 镜英文有声防眩晕版及英文字幕（`video/src/Promo/`、`out/promo.en.srt`）已定稿通过；剩余 YouTube 缩略图与简介、README / 官网衍生短片及中文 B 站版。
+- **YouTube 宣传片**（`docs/plans/2026-12-05-youtube-promo-video.md`，已拆至独立私有仓 `corvo007/citemine-video` / `../citemine-video`）：81.4 秒 11 镜英文有声防眩晕版及英文字幕（`src/Promo/`、`out/promo.en.srt`）已定稿通过；剩余 YouTube 缩略图与简介、README / 官网衍生短片及中文 B 站版。
 
 ### 持续
 
@@ -114,13 +114,13 @@
 
 ## 架构约束
 
-现状展开（数据模型细节、配置分层、性能实测）见 `docs/architecture.md`，检索管线细节见 `docs/retrieval-pipeline.md`；只属于一个目录的约束写在该目录的 `CLAUDE.md`（`packages/docext/`、`desktop/`、`website/`、`video/`、`src/Services/Query/`、`src/Providers/`、`src/Providers/Domain/`、`scripts/`、`docs/research/`），读到该目录的文件时自动加载。这里只列跨目录的硬约束。
+现状展开（数据模型细节、配置分层、性能实测）见 `docs/architecture.md`，检索管线细节见 `docs/retrieval-pipeline.md`；只属于一个目录的约束写在该目录的 `CLAUDE.md`（`desktop/`、`website/`、`src/Services/Query/`、`src/Providers/`、`src/Providers/Domain/`、`scripts/`、`docs/research/`），读到该目录的文件时自动加载。这里只列跨目录的硬约束。
 
 ### 技术栈
 
 - Node.js（tsx），**不使用 Bun**；包管理器 **yarn**
 - 存储只用 SQLite（better-sqlite3，元数据 + FTS5）+ LanceDB（向量）；**不引入 Redis / Postgres / 消息队列 / Elasticsearch**
-- Embedding / Reranker / LLM 都走 API（SiliconFlow 默认，本地 vLLM 可选）；本地 PDF 提取用 `@citemine/docext`（`packages/docext/`，C++ native addon）；本地模型（版面、表格、字形、语篇）一律经 docext 的 ONNX Runtime 跑，不另引推理运行时（12-01）
+- Embedding / Reranker / LLM 都走 API（SiliconFlow 默认，本地 vLLM 可选）；本地 PDF 提取用 `@citemine/docext`（独立仓库 `corvo007/docext`，经 npm 预编译包引入，C++ native addon）；本地模型（版面、表格、字形、语篇）一律经 docext 的 ONNX Runtime 跑，不另引推理运行时（12-01）
 
 ### 数据模型
 
@@ -255,7 +255,7 @@
 
 - 排查或逆向外部站点链路前先读 `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md` §5.3 与 `2026-05-17-browser-extension-elsevier-handoff.md` §10（#67）：先复现再改进、读源码不猜测、单变量对照，以真实行为为准。
 
-### 验证与运行时（#70 #73 #74 #77 #80 #84–#87；原生库见 `packages/docext/CLAUDE.md`，批任务见 `scripts/CLAUDE.md`）
+### 验证与运行时（#70 #73 #74 #77 #80 #84–#87；原生库见独立仓库 `corvo007/docext` 的 `CLAUDE.md`，批任务见 `scripts/CLAUDE.md`）
 
 - **#70** 代码规则在歧义信号上须事先定线，两版不过即换信号；**#73** 流式调用须核查 `finish_reason`；**#74** 多步契约在每条退出路径走完。
 - **#77** 判官与被评对象须读同一材料，测耗时/限流逐个串行；**#80** 撤输入前先 `git log -S` 核对全部用途。

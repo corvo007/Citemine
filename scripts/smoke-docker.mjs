@@ -63,7 +63,7 @@ try {
   const settings = await (await fetch(`${url}/api/settings`)).json();
   assert.equal(settings.zotero.bbtToken, "smoke-token");
   assert.equal(settings.zotero.timeoutMs, 12345);
-  docker("cp", fileURLToPath(new URL("../packages/docext/test/sample.pdf", import.meta.url)), `${name}:/tmp/smoke.pdf`);
+  docker("cp", fileURLToPath(new URL("./fixtures/sample.pdf", import.meta.url)), `${name}:/tmp/smoke.pdf`);
   const native = docker(
     "exec",
     name,

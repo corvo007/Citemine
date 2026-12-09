@@ -4,7 +4,7 @@
  *
  *   node scripts/test-docext-lifecycle.mjs [path to a docext dist/index.js]
  *
- * Default: the installed package (node_modules/@citemine/docext). Use packages/docext/dist/index.js
+ * Default: the installed package (node_modules/@citemine/docext). Use ../docext/dist/index.js
  * for a local native build. Needs the local models in data/models (the app downloads them, src/Lib/LocalModels).
  */
 import { dirname, join, resolve } from "node:path";
@@ -42,7 +42,7 @@ await docext.init({ modelDir: join(root, "does-not-exist") }).then(
   },
   () => {},
 );
-const add = docext.createSession(join(root, "packages", "docext", "test", "add.onnx"), { provider: "cpu", threads: 1 });
+const add = docext.createSession(join(root, "scripts", "fixtures", "add.onnx"), { provider: "cpu", threads: 1 });
 const x = f32(Float32Array.from([1, 2, 3]), [3]);
 const sum = Array.from((await docext.runSession(add.id, { a: x, b: x }, ["sum"])).sum.data).join(",");
 if (sum !== "2,4,6") throw new Error(`add.onnx after a failed init gave ${sum}`);

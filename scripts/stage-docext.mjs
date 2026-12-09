@@ -1,36 +1,48 @@
 /**
- * Stage the repository's docext wrapper with a compatible native runtime.
+ * Stage @citemine/docext and its platform native runtime into a packaged node_modules directory.
  * Shared by the JS bundle, portable package and SEA package.
+ *
+ * Uses the installed npm packages by default; set CITEMINE_DOCEXT_DIR (e.g. ../docext) to stage
+ * from a local checkout of the standalone docext repository instead.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(join(root, "package.json"));
-const source = join(root, "packages", "docext");
 const platformName = `@citemine/docext-${process.platform}-${process.arch}`;
 const requiredApi = 6;
-/** The ONNX Runtime files the addon loads (packages/docext/src/loader.ts), by platform. */
+/** The ONNX Runtime files the addon loads (@citemine/docext loader), by platform. */
 const ORT_FILES = {
   win32: ["onnxruntime.dll", "DirectML.dll", "dxcompiler.dll"],
   darwin: ["libonnxruntime.1.dylib"],
   linux: ["libonnxruntime.so.1"],
 };
 
-function resolveRuntime() {
-  const local = [
-    join(source, "native", "build", "Release", "docext.node"),
-    join(source, "native", "build", "docext.node"),
-  ].find(existsSync);
-  let binary = local;
+function resolveOverrideDir() {
+  const raw = process.env.CITEMINE_DOCEXT_DIR?.trim();
+  return raw ? resolve(root, raw) : null;
+}
+
+function resolveRuntime(overrideDir) {
+  let binary;
+  if (overrideDir) {
+    binary = [
+      join(overrideDir, "native", "build", "Release", "docext.node"),
+      join(overrideDir, "native", "build", "docext.node"),
+    ].find(existsSync);
+  }
   if (!binary) {
     try {
       binary = require.resolve(platformName);
     } catch (cause) {
-      throw new Error("Build packages/docext native dependencies and native addon before packaging.", { cause });
+      throw new Error(
+        `Missing ${platformName}. Run \`yarn install\` (or set CITEMINE_DOCEXT_DIR to a built local docext checkout).`,
+        { cause },
+      );
     }
   }
   try {
@@ -44,10 +56,10 @@ function resolveRuntime() {
       { stdio: "pipe" },
     );
   } catch (cause) {
-    throw new Error(
-      `Incompatible docext runtime at ${binary}. Rebuild packages/docext native addon (API v${requiredApi}).`,
-      { cause },
-    );
+    const hint = overrideDir
+      ? `Rebuild the native addon in ${overrideDir} (API v${requiredApi}).`
+      : `Run \`yarn install\` or check the @citemine/docext version (expected API v${requiredApi}).`;
+    throw new Error(`Incompatible docext runtime at ${binary}. ${hint}`, { cause });
   }
   return { binary };
 }
@@ -71,7 +83,7 @@ function copyRuntime(runtime, target) {
     const from = join(dirname(runtime.binary), name);
     if (!existsSync(from))
       throw new Error(
-        `No ${name} beside ${runtime.binary}: rerun packages/docext/scripts/setup-deps.mjs and the native build`,
+        `No ${name} beside ${runtime.binary}: reinstall ${platformName} (yarn install) or rebuild CITEMINE_DOCEXT_DIR`,
       );
     copyFileSync(from, join(target, name));
   }
@@ -97,48 +109,74 @@ a.runSession(s.id, { a: x, b: x }, ["sum"]).then((out) => {
 });`,
       binary,
       ortLibrary,
-      join(source, "test", "add.onnx"),
+      join(root, "scripts", "fixtures", "add.onnx"),
     ],
     { stdio: "pipe" },
   );
 }
 
 export function verifyDocextRuntime() {
-  resolveRuntime();
+  resolveRuntime(resolveOverrideDir());
 }
 
 export function stageLocalDocext(targetNodeModules) {
-  const runtime = resolveRuntime();
-  const pkg = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
+  const overrideDir = resolveOverrideDir();
+  const runtime = resolveRuntime(overrideDir);
   const wrapper = join(targetNodeModules, "@citemine", "docext");
   const platform = join(targetNodeModules, ...platformName.split("/"));
+  rmSync(wrapper, { recursive: true, force: true });
   mkdirSync(wrapper, { recursive: true });
-  execFileSync(
-    process.execPath,
-    [require.resolve("typescript/bin/tsc"), "-p", join(source, "tsconfig.json"), "--outDir", join(wrapper, "dist")],
-    { cwd: root, stdio: "inherit" },
-  );
-  writeFileSync(
-    join(wrapper, "package.json"),
-    JSON.stringify(
-      {
-        name: pkg.name,
-        version: pkg.version,
-        description: pkg.description,
-        type: pkg.type,
-        main: pkg.main,
-        types: pkg.types,
-        exports: pkg.exports,
-        license: pkg.license,
-        repository: pkg.repository,
-        optionalDependencies: { [platformName]: pkg.version },
-      },
-      null,
-      2,
-    ) + "\n",
-  );
-  mkdirSync(join(wrapper, "native"), { recursive: true });
-  copyFileSync(join(source, "native", "index.d.ts"), join(wrapper, "native", "index.d.ts"));
+
+  let pkg;
+  if (overrideDir) {
+    const pkgPath = join(overrideDir, "package.json");
+    if (!existsSync(pkgPath)) throw new Error(`CITEMINE_DOCEXT_DIR has no package.json: ${overrideDir}`);
+    pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+    execFileSync(
+      process.execPath,
+      [
+        require.resolve("typescript/bin/tsc"),
+        "-p",
+        join(overrideDir, "tsconfig.json"),
+        "--outDir",
+        join(wrapper, "dist"),
+      ],
+      { cwd: root, stdio: "inherit" },
+    );
+    writeFileSync(
+      join(wrapper, "package.json"),
+      JSON.stringify(
+        {
+          name: pkg.name,
+          version: pkg.version,
+          description: pkg.description,
+          type: pkg.type,
+          main: pkg.main,
+          types: pkg.types,
+          exports: pkg.exports,
+          license: pkg.license,
+          repository: pkg.repository,
+          optionalDependencies: { [platformName]: pkg.version },
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+    mkdirSync(join(wrapper, "native"), { recursive: true });
+    copyFileSync(join(overrideDir, "native", "index.d.ts"), join(wrapper, "native", "index.d.ts"));
+  } else {
+    const installedDir = join(root, "node_modules", "@citemine", "docext");
+    const pkgPath = join(installedDir, "package.json");
+    if (!existsSync(pkgPath) || !existsSync(join(installedDir, "dist", "index.js"))) {
+      throw new Error("Installed @citemine/docext package is missing or incomplete. Run `yarn install`.");
+    }
+    pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+    cpSync(join(installedDir, "dist"), join(wrapper, "dist"), { recursive: true });
+    mkdirSync(join(wrapper, "native"), { recursive: true });
+    copyFileSync(join(installedDir, "native", "index.d.ts"), join(wrapper, "native", "index.d.ts"));
+    copyFileSync(pkgPath, join(wrapper, "package.json"));
+  }
+
   // The release may already hold the installed platform package; none of its files may stay.
   rmSync(platform, { recursive: true, force: true });
   copyRuntime(runtime, platform);

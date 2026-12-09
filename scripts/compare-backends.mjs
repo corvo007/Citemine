@@ -13,7 +13,7 @@
 import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const root = join(fileURLToPath(import.meta.url), "..", "..");
 const MODELS = join(root, "resources", "models");
@@ -39,7 +39,7 @@ if (positionals.length === 0 || values.ep.length === 0) {
   process.exit(1);
 }
 
-const docext = await import(pathToFileURL(join(root, "packages", "docext", "dist", "index.js")).href);
+const docext = await import("@citemine/docext");
 await docext.init({ modelDir: MODELS, forceCpu: true });
 
 /** Bilinear resize (half-pixel centres, NCNN's 11-bit fixed point, as docext's model_input.cpp). */
