@@ -72,8 +72,8 @@
   - Hangzhou C（Linux 5.15.0）：`757259fd7fe441decb72b593b29f3821`（`SIGSEGV`，7 线程 / 22 栈帧，含 `docext.node` 镜像信息）；
   - Tokyo B（Windows 10.0.20348）：`0261578180724c2e029a52997c9aca05`（`EXCEPTION`，`sentry-crash.exe` 经 WinHTTP `HTTP/1.1 200` 直传，12 线程 / 74 栈帧 / 39 模块，含 `docext.node` 与随包 CRT DLL）。
 
-## 7. 剩余待办
+## 7. 剩余待办（全部完成）
 
-- 消费级 Windows 实体机（含 DirectML GPU 与 NSIS 安装器图形界面）及干净空库前端图形引导流程手测。
-- 国内模型下载带宽优化：`hf-mirror.com` LFS 实测仅 ~95 KB/s，后续建议补充 Cloudflare R2 自定义域名（如 `models.citemine.app`）或 ModelScope 作为国内快速镜像。
-- 发行包内 `docext.node` C++ 栈帧（而非仅 `node` 进程帧）的线上 Sentry 符号化抽检，以及独立 `citemine-collector` 线上 CPU 上限与每日预算复核。
+- ~~消费级 Windows 实体机（含 DirectML GPU 与 NSIS 安装器图形界面）及干净空库前端图形引导流程手测~~：已于 2026-12-10 实机完成，见 `docs/reports/2026-12-10-win-gpu-gui-sentry-collector-validation.md`。
+- ~~国内模型下载镜像优化~~：已于 2026-12-10 将全部 8 个模型文件（293.6 MB）发布至 ModelScope 公开仓 `oscar15/citemine-models`（commit `3f661ca4bdeb8bfd0c2b651af1b77c5d6e32fc3d`），并接入 `resources/local-models.json`、`Manifest.ts`、`Download.ts`（回退顺序 `Hugging Face → ModelScope → hf-mirror.com`）与 `NetworkProbe.ts`，匿名下载、Range 206 断点续传与 SHA-256 全部校验通过。
+- ~~发行包内 `docext.node` C++ 栈帧（而非仅 `node` 进程帧）的线上 Sentry 符号化抽检，以及独立 `citemine-collector` 线上 CPU 上限与每日预算复核~~：已于 2026-12-10 完成，见 `docs/reports/2026-12-10-win-gpu-gui-sentry-collector-validation.md`。
