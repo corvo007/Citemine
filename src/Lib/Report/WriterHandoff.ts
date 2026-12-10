@@ -4,10 +4,23 @@ import { HANDOFF_START } from "@/Lib/Report/WriterFences";
 
 // ── Handoff fence utilities ───────────────────────────────────
 
+const UNAVAILABLE_LINE_REGEX = /(?:^|\n)[ \t]*(?:[*_]{0,2})UNAVAILABLE\s*:/u;
+
 /** The handoff note: everything after HANDOFF_START, which is last in the reply. "" if not found. */
 export function extractHandoffFromText(text: string): string {
   const startIdx = text.indexOf(HANDOFF_START);
-  return startIdx < 0 ? "" : text.slice(startIdx + HANDOFF_START.length).trim();
+  if (startIdx >= 0) return text.slice(startIdx + HANDOFF_START.length).trim();
+  const unavailableMatch = UNAVAILABLE_LINE_REGEX.exec(text);
+  if (unavailableMatch != null && unavailableMatch.index > 200) {
+    return text.slice(unavailableMatch.index).trim();
+  }
+  return "";
+}
+
+/** Whether prose contains a raw UNAVAILABLE: protocol line outside fenced code blocks. */
+export function hasUnavailableProtocolLine(text: string): boolean {
+  const withoutFences = text.replace(/```[\s\S]*?```/gu, "");
+  return /^[ \t]*(?:[*_]{0,2})UNAVAILABLE\s*:/mu.test(withoutFences);
 }
 
 /** The handoff as the report's reader sees it: its UNAVAILABLE list belongs to the data-availability section. */
@@ -46,6 +59,12 @@ export function stripHandoffFromText(text: string): string {
   const handoffMatch = handoffHeadingRegex.exec(text);
   if (handoffMatch != null && handoffMatch.index > 200) {
     return text.slice(0, handoffMatch.index).trimEnd();
+  }
+
+  // Strategy 3: bare UNAVAILABLE: protocol block appended without HANDOFF_START.
+  const unavailableMatch = UNAVAILABLE_LINE_REGEX.exec(text);
+  if (unavailableMatch != null && unavailableMatch.index > 200) {
+    return text.slice(0, unavailableMatch.index).trimEnd();
   }
 
   return text;

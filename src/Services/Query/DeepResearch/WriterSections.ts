@@ -25,7 +25,13 @@ import {
   buildSectionPaperInventory,
   type OutlineInventoryPrefetch,
 } from "@/Services/Query/DeepResearch/SectionInventory";
-import { countFigures, extractFigures, hasMarkdownTable, MAX_FIGURES_PER_REPORT } from "@/Lib/Report/Figures";
+import {
+  countFigures,
+  extractFigures,
+  hasMarkdownTable,
+  MAX_FIGURES_PER_REPORT,
+  missingTableCaptionIssue,
+} from "@/Lib/Report/Figures";
 import { settleEmbeddedBlocks } from "@/Lib/Report/EmbeddedBlocks";
 import { canonicalCitationRegex, remapShortCitations } from "@/Lib/Report/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
@@ -139,6 +145,10 @@ async function writeSingleSection(
       if (prose.issue != null || prose.text == null) return prose.issue;
       if (currentSection.table != null && !hasMarkdownTable(prose.text)) {
         return `the outline assigns this section a Markdown table (${currentSection.table}). Build the table with a standalone bold caption line above it (**表 1. ...** or **Table 1. ...**) and move row numbers into it`;
+      }
+      if (hasMarkdownTable(prose.text)) {
+        const tableCaptionIssue = missingTableCaptionIssue(prose.text);
+        if (tableCaptionIssue != null) return tableCaptionIssue;
       }
       // What the section must contain is still binary. How its figures, tables and boxes are built
       // is settled afterwards without a rewrite (Lib/Report/EmbeddedBlocks).

@@ -371,6 +371,35 @@ export function sectionsWithTableIssues(
   return titles;
 }
 
+const GFM_TABLE_ROW = /^[ \t]*\|[^\n]+\|[ \t]*$/u;
+const GFM_TABLE_SEP = /^[ \t]*\|[\s:|-]+\|[ \t]*$/u;
+
+/**
+ * Checks that every standard GFM Markdown table has a standalone caption line matching
+ * TABLE_CAPTION_REGEX immediately above it (**表 1. 标题** or **Table 1. Title**),
+ * so renumberTableCaptions numbers every table consistently at final assembly.
+ */
+export function missingTableCaptionIssue(text: string): string | null {
+  const lines = stripCodeFences(text).split("\n");
+  for (let i = 0; i + 2 < lines.length; i++) {
+    const header = lines[i] ?? "";
+    const sep = lines[i + 1] ?? "";
+    const firstRow = lines[i + 2] ?? "";
+    if (!GFM_TABLE_ROW.test(header) || !GFM_TABLE_SEP.test(sep) || !GFM_TABLE_ROW.test(firstRow)) continue;
+    let prevIdx = i - 1;
+    while (prevIdx >= 0 && (lines[prevIdx]?.trim() ?? "").length === 0) prevIdx--;
+    const prev = prevIdx >= 0 ? (lines[prevIdx] ?? "") : "";
+    if (!TABLE_CAPTION_REGEX.test(prev)) {
+      return "every Markdown table must have a standalone bold caption line immediately above it (**表 1. <标题>** or **Table 1. <Title>**); add the caption line directly above the table";
+    }
+    // Advance past the rest of this table's rows.
+    let end = i + 2;
+    while (end < lines.length && GFM_TABLE_ROW.test(lines[end] ?? "")) end++;
+    i = end - 1;
+  }
+  return null;
+}
+
 const TABLE_CAPTION_REGEX =
   /^\s*(?:[*_]{2})?(表|Table)\s*(?:\d+|[Nn#])?\s*(?:[*_]{2})?\s*[.．:：]\s*(?:[*_]{2})?\s*(.+?)(?:[*_]{2})?\s*$/u;
 

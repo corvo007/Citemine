@@ -6,7 +6,7 @@ import { withoutWriterFences } from "@/Lib/Report/WriterFences";
 import { extractMarkdownH2s, extractMarkdownHeadings } from "@/Lib/Report/MarkdownHeadings";
 import { CANONICAL_CITATION_ID_SOURCE } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
-import { stripHandoffFromText } from "@/Lib/Report/WriterHandoff";
+import { hasUnavailableProtocolLine, stripHandoffFromText } from "@/Lib/Report/WriterHandoff";
 
 export type WrittenSection = WriterDraftSection;
 
@@ -301,7 +301,7 @@ export function stripSingleSectionRevisionPreamble(
     return title != null && normalizedSectionTitle(title) === targetNorm;
   });
   if (matchingH2 != null) {
-    return cleaned.slice(matchingH2.start).trim();
+    return stripHandoffFromText(cleaned.slice(matchingH2.start)).trim();
   }
   const hasAnyH2 = headings.some((heading) => heading.level === 2);
   if (!hasAnyH2 && expectedSubsections != null && expectedSubsections.length > 0) {
@@ -311,10 +311,10 @@ export function stripSingleSectionRevisionPreamble(
         heading.level === 3 && heading.style === "atx" && subNorms.has(normalizedSectionTitle(heading.title)),
     );
     if (matchingH3 != null) {
-      return cleaned.slice(matchingH3.start).trim();
+      return stripHandoffFromText(cleaned.slice(matchingH3.start)).trim();
     }
   }
-  return cleaned;
+  return stripHandoffFromText(cleaned).trim();
 }
 
 /**
@@ -354,6 +354,12 @@ export function validateSingleRevisedSection(
   const hierarchyIssue = headingHierarchyIssue(trimmed, hierarchy);
   if (hierarchyIssue != null) {
     return { text: null, issue: `section "${expectedTitle}" ${hierarchyIssue}` };
+  }
+  if (hasUnavailableProtocolLine(trimmed)) {
+    return {
+      text: null,
+      issue: `section "${expectedTitle}" contains a raw UNAVAILABLE: protocol line in prose; fold any unresolved caveat inline as scientific prose`,
+    };
   }
   if (!/\[E\d+\]/u.test(trimmed)) {
     return { text: null, issue: `section "${expectedTitle}" contains no cite-ready [E#] evidence tag` };

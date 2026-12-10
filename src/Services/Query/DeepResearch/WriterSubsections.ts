@@ -19,7 +19,7 @@ import {
   FIGURE_FORMAT_GUIDE,
 } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { HANDOFF_START } from "@/Lib/Report/WriterFences";
-import { extractFigures, hasMarkdownTable } from "@/Lib/Report/Figures";
+import { extractFigures, hasMarkdownTable, missingTableCaptionIssue } from "@/Lib/Report/Figures";
 import { settleEmbeddedBlocks } from "@/Lib/Report/EmbeddedBlocks";
 import { remapShortCitations } from "@/Lib/Report/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
@@ -259,6 +259,10 @@ async function writeSubsectionWithAgentLoop(
       if (prose.issue != null || prose.text == null) return prose.issue;
       if (sub.table != null && !hasMarkdownTable(prose.text)) {
         return `the outline assigns this subsection a Markdown table (${sub.table}). Build the table with a standalone bold caption line above it and move row numbers into it`;
+      }
+      if (hasMarkdownTable(prose.text)) {
+        const tableCaptionIssue = missingTableCaptionIssue(prose.text);
+        if (tableCaptionIssue != null) return tableCaptionIssue;
       }
       const drawn = extractFigures(prose.text);
       if (plannedFigure == null && drawn.length > 0) {
