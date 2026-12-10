@@ -271,40 +271,42 @@
 
 ## 4. 架构设计
 
-### 4.1 阶段 1：单点远程真源（不搬数据，Tailscale Serve 架构）
+### 4.1 阶段 1：单点远程真源（不搬数据，Bearer 令牌鉴权 + 可选 Tailscale / 反代 HTTPS）
+
+> **12-10 修订（按现行实现对齐）**：原初稿设计为仅靠 `Tailscale-User-Login` 可信代理头鉴权、静态令牌延后；实施时收敛为**通用的 `CITEMINE_AUTH_TOKEN` Bearer 令牌 + Host / Origin 白名单 + 前端令牌登录门禁**，同时兼容 Tailscale Serve、Caddy / Nginx 反代与云主机自托管（不再绑定单一代理的身份头，也无需依赖代理层剥离头）。Tailscale Serve / 反代仍作为推荐的 HTTPS 传输层。
 
 ```mermaid
 flowchart LR
-    subgraph A机["A 机（实验室常开台式机 / NAS / Docker）"]
-        D["citemine serve (127.0.0.1:3000, idleTimeout=0)"]
-        TS["Tailscale Serve (尾网 HTTPS + 注入 Tailscale-User-Login)"]
+    subgraph A机["A 机（常开台式机 / NAS / 云主机 / Docker）"]
+        D["citemine serve (0.0.0.0 或 127.0.0.1:3000, idleTimeout=0, CITEMINE_AUTH_TOKEN)"]
+        TLS["可选 HTTPS 传输层（Tailscale Serve / Caddy / Nginx）"]
         ZA["本地 Zotero (文件系统直连)"]
-        EA["A 机浏览器扩展 (主自动下载端)"]
-        TS --> D
+        EA["A 机浏览器扩展 (已配对连接器 #1)"]
+        TLS --> D
         D <--> ZA
-        EA -->|HTTPS| TS
+        EA -->|HTTPS / Bearer| TLS
     end
     subgraph B机["B 机（家里电脑 / 手机 / iPad）"]
-        WB["浏览器 / PWA (完整 Web UI + SSE 20s 心跳)"]
-        EB["B 机浏览器扩展 (HTTPS 手动保存/抓取)"]
-        MCP["B 机 CLI / MCP (可选 CITEMINE_URL)"]
+        WB["浏览器（前端令牌登录门禁 + SSE 20s 心跳）"]
+        EB["B 机浏览器扩展 (已配对连接器 #2，多端共存)"]
+        MCP["B 机 CLI / MCP (CITEMINE_URL + CITEMINE_AUTH_TOKEN)"]
     end
-    WB -->|Tailnet HTTPS| TS
-    EB -->|Tailnet HTTPS| TS
-    MCP -.->|Tailnet HTTPS| TS
+    WB -->|HTTPS + Bearer| TLS
+    EB -->|HTTPS + Connector Token| TLS
+    MCP -.->|HTTPS + Bearer| TLS
 ```
 
-**5 处最小服务端与扩展改动：**
-1. **常驻与 SSE 保活**：明确远程托管使用前台 `citemine serve`（`CITEMINE_IDLE_TIMEOUT=0`）；在 `src/Lib/Pipeline/SSE.ts` 增加每 20s 发送 `: ping\n\n` 注释帧，并在响应头统一附带 `X-Accel-Buffering: no`。
-2. **单用户远端鉴权中间件**：后端仍只监听 `127.0.0.1`（不直曝公网），在 `src/Lib/Server/LocalServerSecurity.ts` 增加可信代理身份头校验：设置 `CITEMINE_TRUSTED_USER_HEADER=Tailscale-User-Login` + `CITEMINE_ALLOWED_USERS=<email>`，由 Tailscale Serve 剥离伪造头并注入。
-   - **本机与远程按 Host 头区分，不按来源地址**：Tailscale Serve 从本机转发到 `127.0.0.1:3000`，远程请求到达守护进程时来源地址也是回环，按地址放行等于所有尾网请求绕过鉴权。规则：Host 是 `localhost` / `127.0.0.1` / `[::1]` 视为本机直连，免校验；其他 Host（即 `CITEMINE_ALLOWED_HOSTS` 里的 `<node>.ts.net`）必须带允许的身份头。本机进程能伪造 Host，这与现有单用户信任边界一致（`2026-10-27-docker-distribution-and-runtime-settings.md`）。
-   - 非本机 Host 禁止调用 `POST /shutdown`。
-   - 静态令牌模式（`CITEMINE_AUTH_TOKEN` + 登录页换 Cookie）阶段 1 不做：要多写登录 UI，而尾网本身只有用户自己的设备；等有不走 Tailscale 的反代部署需求再加，届时与 SiliconFlow 一键配置的 `CITEMINE_API_KEY` 严格隔离。
-3. **Host 白名单**：沿用已有 `CITEMINE_ALLOWED_HOSTS=<node>.<tailnet>.ts.net`。
-4. **浏览器扩展支持远程 HTTPS 与多连接器**：
-   - `extensions/citemine-connector/background.js` 放开正则，允许 `https://<host>(:<port>)?` 与本机 `http://(127.0.0.1|localhost):\d+`（拒绝非本机明文 HTTP，避免 HTTP/1.1 6 连接池饥饿与 token 明文传输）；
-   - `src/Services/BrowserConnector/Bridge.ts` 从单凭据文件升级为多连接器注册表 `connectors[]`（按 `connectorId` 区分，支持「手动推入 `/request`」多端并存，自动后台抓取优先路由至当前在线的活跃/主连接器，避免 B 机配对踢掉 A 机）。
-5. **CLI / MCP 远端指针（可选）**：`src/Lib/Server/DaemonClient.ts` 支持 `CITEMINE_URL`，设置时跳过本地 `ensureDaemon()` 直接请求远端（经 Tailscale Serve 的请求同样会被注入身份头，不需要令牌）。
+**现行实现的 5 处服务端、前端与扩展能力：**
+1. **常驻与 SSE 保活**：远程托管使用前台 `citemine serve`（`CITEMINE_IDLE_TIMEOUT=0`）；`src/Lib/Pipeline/SSE.ts` 每 20 s 发送 `: ping\n\n` 心跳注释帧（附回放后 100 ms `: replayed\n\n` 释放 WebKit 缓冲），响应头统一附带 `X-Accel-Buffering: no` 与 `Cache-Control: no-cache, no-transform`。
+2. **单用户远端鉴权与暴露护栏（`src/Lib/Server/LocalServerSecurity.ts`）**：
+   - 设置 `CITEMINE_AUTH_TOKEN` 后，所有 `/api/*`（除浏览器连接器专用矩阵）、`/shutdown` 与 `/shutdown/idle` 均要求 `Authorization: Bearer <token>`（`timingSafeEqual` 常量时间比对）；`/health` 保持免鉴权探活并返回 `authRequired: true`，前端据此自动弹出令牌登录门禁（支持同源或前后端分离指定后端地址，与 SiliconFlow 一键配置的 `CITEMINE_API_KEY` 严格隔离）。
+   - 启动前由 `checkRemoteExposure()` 强制校验：未配 `CITEMINE_AUTH_TOKEN` 时禁止 `CITEMINE_ALLOWED_HOSTS=*` 或 `CITEMINE_ALLOWED_ORIGINS=*`（直接报错中止启动）；仅配具名远端 Host 且无令牌时打印安全告警。
+   - 跨站写入保护：`Sec-Fetch-Site: cross-site` 非只读请求仅在开启令牌鉴权且 `Origin` 命中白名单（或浏览器连接器路径）时放行，其余一律 `403`。
+3. **Host 与 CORS Origin 白名单**：`CITEMINE_ALLOWED_HOSTS`（如 `<node>.<tailnet>.ts.net` 或自有域名）与 `CITEMINE_ALLOWED_ORIGINS`（前后端分离部署时使用），未命中分别返回 `403`。
+4. **浏览器扩展支持远程 HTTPS 与多连接器共存**：
+   - `extensions/citemine-connector/background.js` 允许 `https://<host>(:<port>)?` 与本机 `http://(127.0.0.1|localhost):\d+`；
+   - `src/Services/BrowserConnector/Bridge.ts` 与 `src/Routes/BrowserConnector.ts` 支持多连接器独立配对共存（`connectors[]` 按 `connectorId` 与 `chrome-extension://<id>` Origin 绑定独立连接器令牌，B 机配对不踢掉 A 机）；开启 `CITEMINE_AUTH_TOKEN` 后，未配对扩展直连 `/next` 被 `403` 拦截，签发配对码 `/pairing` 与清空配对 `/pairings` 必须带管理员 `Bearer CITEMINE_AUTH_TOKEN`（否则 `401`）。
+5. **CLI / MCP 远端指针**：`src/Lib/Server/DaemonClient.ts` 支持 `CITEMINE_URL`（配合 `CITEMINE_AUTH_TOKEN`），设置时跳过本地 `ensureDaemon()` 直接经 Bearer 鉴权访问远端守护进程。
 
 #### 4.1.1 手机 / iPad：PWA（12-01 记入待办，未排期）
 
@@ -527,7 +529,7 @@ sequenceDiagram
 | 位置 | 当前前提 | 需要的改动（按所属阶段） |
 | --- | --- | --- |
 | `src/Lib/Pipeline/SSE.ts` | 假设本机直连，无代理超时与缓冲 | 【阶段 1】补 20s 心跳注释与 `X-Accel-Buffering: no` |
-| `src/Lib/Server/LocalServerSecurity.ts`、`src/App.ts` | 仅防本机 DNS rebinding，无鉴权，`/shutdown` 无来源限制 | 【阶段 1】加可信代理身份头校验，按 Host 区分本机与远程（不按来源地址）；非本机 Host 禁调 `/shutdown` |
+| `src/Lib/Server/LocalServerSecurity.ts`、`src/App.ts` | 仅防本机 DNS rebinding，无鉴权，`/shutdown` 无鉴权保护 | 【阶段 1，已落地】`CITEMINE_AUTH_TOKEN` Bearer 鉴权（保护 `/api/*` 与 `/shutdown`）、`CITEMINE_ALLOWED_HOSTS` / `CITEMINE_ALLOWED_ORIGINS` 白名单与 `checkRemoteExposure()` 启动门禁 |
 | `extensions/citemine-connector/background.js`、`src/Services/BrowserConnector/Bridge.ts` | 只连 localhost、单连接器单例 | 【阶段 1】扩展允许 HTTPS 远端；`Bridge` 支持多连接器共存 |
 | `src/Lib/Server/DaemonClient.ts` | 硬编码 `127.0.0.1` + 自动拉起本机守护进程 | 【阶段 1，可选】支持 `CITEMINE_URL` 指向远端 |
 | `src/DB/Migrations.ts`、`docs/plans/shelved.md` | `MIGRATIONS = []`、`user_version = 0`（无外部用户暂不做迁移） | 【阶段 2 前置】启用带版本号的迁移与 `manifest.schemaVersion` 门禁 |
@@ -547,7 +549,7 @@ sequenceDiagram
 
 | 阶段 | 范围 | 估算规模 | 验收标准 |
 | --- | --- | --- | --- |
-| **阶段 1：单点远程真源** | SSE 20s 心跳 + `X-Accel-Buffering: no`；`Tailscale-User-Login` 可信头鉴权（按 Host 区分本机 / 远程）；非本机 Host 禁 `/shutdown`；扩展放开 HTTPS + `Bridge` 多连接器；可选 `CITEMINE_URL`；补一份 Tailscale Serve 部署文档 | **小（2–4 天）** | B 机浏览器经 Tailscale Serve 完整跑通 40 min DR 不掉线；经 `<node>.ts.net` 不带身份头的请求读不到 `/api/settings`，本机 `localhost` 访问不受影响；A/B 两端扩展同时配对不互踢、均可正常导入论文；手机/iPad 浏览器可正常查看 DR 与发起快搜 |
+| **阶段 1：单点远程真源（已实施并验收，12-10）** | SSE 20s 心跳 + `X-Accel-Buffering: no`；`CITEMINE_AUTH_TOKEN` Bearer 鉴权（含前端令牌登录门禁、`checkRemoteExposure()` 护栏与 `/shutdown` 鉴权）；Host/Origin 白名单；扩展放开 HTTPS + `Bridge` 多连接器共存；`CITEMINE_URL` CLI/MCP 远端指针 | **小（2–4 天）** | **12-10 验收全部通过**（见 `docs/reports/2026-12-10-remote-phase1-and-dr-validation.md`）：通配符无令牌启动拦截、Host/Origin/跨站写 403、无/错令牌 401 与正确 Bearer 200、`/shutdown` 鉴权、SSE 20s `: ping` 与防缓冲头、A/B 双扩展独立配对共存且跨 Origin 令牌拒收、CLI `CITEMINE_URL` 远端直连、移动端 `390×844` 令牌登录与快搜/DR 零横向溢出 |
 | **阶段 2 前置** | ~~DR 事件去重落地~~（11-23 已实施）；启用 `Migrations.ts` 与 `user_version`；`settings` 共享段/本机段白名单拆分 | **中（约 1 周，不含去重本身）** | 新旧版 DB 迁移自检通过；模拟合并远端 `sharedSettings` 后本机 Zotero 路径与 `browser-connector.json` 不变 |
 | **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 相对基准的 zstd 二进制差分（差分超过全量一半时换新基准）+ 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；任务完成与空闲时自动推送；本机状态不进快照、拉取后写回；本地改动检测（逻辑哈希）；三段式拉取（SQLite → LanceDB 后台续传 → PDF 默认按需、可选后台全量）；本机可关 PDF 上传；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC；凭证获取抽象成接口（为官方版留口）；以自备桶 + 教程的测试版发布，可选匿名上报（默认关，只报数字；规则见 `2026-11-23-hosted-sync-commercial.md` §3）；首次开启同步前自动完整备份；基准快照压缩存放 + 拉取前查空间自动降级；替换前独占锁确认；版本不一致拒绝拉取；恢复密钥；API key 默认不同步；R2 / COS 配置向导（贴 token 自动建桶、探针、分片清理规则） | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时，日常交接只传差分；落后几次推送的机器只下一个差分即可还原，还原后内容哈希与推送端一致；有 DR 在跑时推送被拒；B 机拉取后本机 Zotero 路径、`applied_env` 与库的 Zotero 游标不变；B 机拉取后只浏览不写时检测不报改动，入库一篇后检测报改动；新机器拉完 SQLite 即可看报告、追问、关键词检索，向量与 PDF 在后台补齐；向量下载中途断网后重启能续传、不重下已完成文件；向量未到齐时检索不报错、不触发重新嵌入；B 机点开 DR 报告里的 PDF 链接能按需加载；A 机关掉 PDF 上传后，B 机点开 A 机入库的论文 PDF 得到「只在另一台设备上」提示和落地页链接，不是裸 404；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；空闲空间不足时自动退到全量拉取、再不足时拒绝且不留半成品；有脚本开着 `app.db` 时替换中止并提示；用低版本客户端拉高版本 manifest 被拒；仅用恢复密钥能在新机器上解开桶；在推送上传途中、manifest 写入后、拉取 `rename` 前后、Lance 下载途中分别 `kill -9`，重启后都能恢复到一致状态且不重传已上传的对象；桶内任意对象无明文标题或 API Key |
 | **按论文打包版（不排期）** | 只在 Lance 的 f32 流量成为瓶颈时才考虑（§3.6）：`works`/`queries` Bundle 打包导入（f16↔f32 向量 + 语篇）、rev 计算（脏标记或内容哈希）、修超 8k 字符向量导入键；manifest 协议不变 | **大（约 1.5 周）** | 新增 50 篇增量推送/拉取 <10s；与 2A 快照恢复出的库逐表比对一致 |
