@@ -8,10 +8,16 @@ import { z } from "zod";
 export const localModelGroupSchema = z.enum(["extraction", "discourse"]);
 export type LocalModelGroup = z.infer<typeof localModelGroupSchema>;
 
-/** resources/local-models.json: the Hugging Face revision a build uses and each file's size and SHA-256. */
+/** resources/local-models.json: the Hugging Face revision (and optional ModelScope mirror) plus each file's size and SHA-256. */
 export const localModelManifestSchema = z.object({
   repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
   revision: z.string().regex(/^[0-9a-f]{40}$/),
+  modelscope: z
+    .object({
+      repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+      revision: z.string().regex(/^[0-9a-f]{40}$/),
+    })
+    .optional(),
   files: z
     .array(
       z.object({

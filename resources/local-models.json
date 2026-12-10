@@ -1,6 +1,10 @@
 {
   "repo": "Corvo007/citemine-models",
   "revision": "4afb17b376ad84396c582dc5a349abe46f061089",
+  "modelscope": {
+    "repo": "oscar15/citemine-models",
+    "revision": "3f661ca4bdeb8bfd0c2b651af1b77c5d6e32fc3d"
+  },
   "files": [
     {
       "path": "pp_doclayoutv3.onnx",

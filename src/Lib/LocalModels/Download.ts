@@ -102,7 +102,7 @@ export function startLocalModelDownload(): void {
   const started = Date.now();
   const abort = new AbortController();
   currentAbort = abort;
-  const run = download(location, manifest, modelEndpoints(), abort.signal)
+  const run = download(location, manifest, modelEndpoints(manifest), abort.signal)
     .then(() => {
       log.info({ module: MODULE, dir: location.dir }, "Local models downloaded");
       track("local_models_download", { outcome: "ok", endpoint: endpointInUse, duration_ms: Date.now() - started });

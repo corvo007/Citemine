@@ -10,8 +10,10 @@ import {
   type LocalModelsStatus,
 } from "@/Types/LocalModels";
 
-/** Hugging Face first, then the hf-mirror.com mirror (same URL layout); HF_ENDPOINT replaces both. */
-const DEFAULT_ENDPOINTS = ["https://huggingface.co", "https://hf-mirror.com"];
+/** Hugging Face first, then ModelScope (fast China CDN) when configured, then hf-mirror.com; HF_ENDPOINT replaces all. */
+const HF_ENDPOINT_DEFAULT = "https://huggingface.co";
+const MODELSCOPE_ENDPOINT = "https://modelscope.cn";
+const HF_MIRROR_ENDPOINT = "https://hf-mirror.com";
 
 let cached: LocalModelManifest | undefined;
 
@@ -36,9 +38,13 @@ export function localModelsLocation(): LocalModelsLocation {
   return { dir: join(resolveDataDir(), "models"), source: "downloaded" };
 }
 
-export function modelEndpoints(): string[] {
+export function modelEndpoints(manifest?: LocalModelManifest): string[] {
   const custom = process.env["HF_ENDPOINT"];
-  return custom != null && custom.trim().length > 0 ? [custom.trim().replace(/\/+$/, "")] : DEFAULT_ENDPOINTS;
+  if (custom != null && custom.trim().length > 0) return [custom.trim().replace(/\/+$/, "")];
+  const resolved = manifest ?? localModelManifest();
+  return resolved.modelscope != null
+    ? [HF_ENDPOINT_DEFAULT, MODELSCOPE_ENDPOINT, HF_MIRROR_ENDPOINT]
+    : [HF_ENDPOINT_DEFAULT, HF_MIRROR_ENDPOINT];
 }
 
 export function filesOf(manifest: LocalModelManifest, group: LocalModelGroup): LocalModelFile[] {
@@ -50,9 +56,12 @@ export function downloadOrder(manifest: LocalModelManifest): LocalModelFile[] {
   return [...filesOf(manifest, "extraction"), ...filesOf(manifest, "discourse")];
 }
 
-/** A file's address on a Hugging Face–compatible host, pinned to the manifest's revision. */
+/** A file's address on Hugging Face, ModelScope, or a Hugging Face–compatible host, pinned to the manifest's revision. */
 export function modelFileUrl(endpoint: string, manifest: LocalModelManifest, file: LocalModelFile): string {
   const path = file.path.split("/").map(encodeURIComponent).join("/");
+  if (manifest.modelscope != null && new URL(endpoint).host === "modelscope.cn") {
+    return `${endpoint}/models/${manifest.modelscope.repo}/resolve/${manifest.modelscope.revision}/${path}`;
+  }
   return `${endpoint}/${manifest.repo}/resolve/${manifest.revision}/${path}`;
 }
 

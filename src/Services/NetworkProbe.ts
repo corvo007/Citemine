@@ -39,6 +39,12 @@ const PROBE_TARGETS: readonly ProbeTarget[] = [
     acceptedStatuses: [200],
   },
   {
+    id: "modelscope",
+    label: "ModelScope",
+    url: "https://modelscope.cn/api/v1/models/oscar15/citemine-models",
+    acceptedStatuses: [200],
+  },
+  {
     id: "hf_mirror",
     label: "HF-Mirror",
     url: "https://hf-mirror.com/api/models/Corvo007/citemine-models",
