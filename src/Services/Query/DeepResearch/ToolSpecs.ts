@@ -145,7 +145,7 @@ const TOOL_GET_TRIAL_DETAILS: ToolSpec = {
 const TOOL_GET_DRUG_LABEL: ToolSpec = {
   name: "get_drug_label",
   description:
-    "Resolve an ingredient/brand/product name to current FDA Structured Product Label candidates, or fetch one exact SPL set by setId. Multiple matches are never selected silently: inspect brand/application/product type/route and call again with the chosen setId. Only a unique or explicitly selected label becomes cite-ready evidence. Use the selected SPL for current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
+    "Resolve an ingredient/brand/product name to current FDA Structured Product Label candidates, or fetch one exact SPL set by setId (when setId is provided, it takes precedence and drugName is ignored). Multiple matches are never selected silently: inspect brand/application/product type/route and call again with the chosen setId. Only a unique or explicitly selected label becomes cite-ready evidence. Use the selected SPL for current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
   parameters: toParams(getDrugLabelBodySchema),
 };
 

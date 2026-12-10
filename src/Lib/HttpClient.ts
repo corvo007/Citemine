@@ -20,6 +20,7 @@
 
 import { Impit } from "impit";
 import { compactImpitError } from "@/Lib/Errors/ImpitError";
+import { log } from "@/Lib/Logger";
 import { isBypassedUrl, normalizeProxyUrlForImpit, type GlobalProxySetting } from "@/Lib/Proxy";
 import { CookieJar } from "tough-cookie";
 
@@ -107,6 +108,18 @@ export function getActiveGlobalProxyUrl(targetUrl?: string): string | undefined 
 export function hasCustomNodeCaBundle(): boolean {
   const extraCa = process.env["NODE_EXTRA_CA_CERTS"];
   return extraCa != null && extraCa.trim().length > 0;
+}
+
+const MISSING_ISSUER_CERT_CODES = new Set(["UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "UNABLE_TO_GET_ISSUER_CERT"]);
+
+function missingIssuerCertCode(err: unknown): string | null {
+  let cur: unknown = err;
+  for (let depth = 0; depth < 4 && cur != null && typeof cur === "object"; depth++) {
+    const code = "code" in cur ? (cur as { code?: unknown }).code : undefined;
+    if (typeof code === "string" && MISSING_ISSUER_CERT_CODES.has(code)) return code;
+    cur = "cause" in cur ? (cur as { cause?: unknown }).cause : undefined;
+  }
+  return null;
 }
 
 const MAX_REDIRECTS = 10;
@@ -232,7 +245,20 @@ export const http = {
       ...userHeaders,
     };
     if (hasCustomNodeCaBundle()) {
-      return fetchWithNodeTls(url, opts, headers);
+      try {
+        return await fetchWithNodeTls(url, opts, headers);
+      } catch (err) {
+        opts.signal?.throwIfAborted();
+        const code = missingIssuerCertCode(err);
+        if (code == null) throw err;
+        let host = url;
+        try {
+          host = new URL(url).hostname;
+        } catch {
+          /* keep raw url for warning */
+        }
+        log.warn({ host, code }, "Node TLS missing issuer cert; retrying with Impit webpki-roots");
+      }
     }
     const client =
       _proxyImpit != null && _proxySetting != null && !isBypassedUrl(url, _proxySetting.bypass)

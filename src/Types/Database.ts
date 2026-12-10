@@ -144,7 +144,7 @@ export const databaseSearchSchema = z.object({
     .min(1)
     .max(1000)
     .describe(
-      "Source-specific text, identifier or URL; see the database guide. Reactome requires a UniProt accession, ChEMBL activity a target CHEMBL ID, Open Targets disease an ENSG ID, and PMDA a product landing URL.",
+      "Source-specific text, identifier or URL; see the database guide. Reactome requires a UniProt accession, ChEMBL activity a target CHEMBL ID, Open Targets disease an ENSG ID, and PMDA a drug/brand name (English Review Reports index) or official product landing URL.",
     ),
   resource: databaseResourceSchema
     .optional()

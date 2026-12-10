@@ -4,6 +4,7 @@
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
+import { log } from "@/Lib/Logger";
 import {
   databaseRecordSchema,
   type DatabaseSearch,
@@ -14,8 +15,17 @@ import {
 import { databaseFetch, searchCursor, searchToken } from "./DatabaseShared";
 
 const BASE = "https://jrct.mhlw.go.jp";
+const PORTAL_BASE = "https://rctportal.mhlw.go.jp";
 const COVERAGE =
   "jRCT public registry record. Registration/planned outcomes do not establish efficacy. Publications describing the same trial are not independent study replication.";
+const PORTAL_COVERAGE =
+  " Retrieved via MHLW NIPH Clinical Trials Search portal (rctportal.mhlw.go.jp) because jrct.mhlw.go.jp returned HTTP 503.";
+const JRCT_503_SEARCH_MESSAGE =
+  "jRCT (jrct.mhlw.go.jp) free-text search is temporarily offline (HTTP 503 service suspension). Do not retry free-text jRCT searches in this run; report the jRCT outage as a coverage gap. Known exact jRCT registration IDs can still be read via get_database_record (MHLW NIPH portal fallback), and ClinicalTrials.gov may hold supplemental Japanese-site records.";
+
+function isHttp503ProviderError(error: unknown): boolean {
+  return error instanceof ProviderError && error.message.includes("HTTP 503");
+}
 const positionSchema = z.object({ page: z.number().int().positive(), skip: z.number().int().nonnegative() });
 function clean(text: string | null): string {
   return (text ?? "").replace(/\s+/gu, " ").trim();
@@ -47,7 +57,16 @@ export async function searchJrct(params: DatabaseSearch, signal?: AbortSignal): 
     free_op: "1",
   };
   for (const [k, v] of Object.entries(fields)) url.searchParams.set(k, v);
-  const response = await databaseFetch(url.href, signal, { html: true });
+  let response: Awaited<ReturnType<typeof databaseFetch>>;
+  try {
+    response = await databaseFetch(url.href, signal, { html: true });
+  } catch (error) {
+    if (isHttp503ProviderError(error)) {
+      log.warn({ query: params.query }, "jrct.mhlw.go.jp free-text search returned HTTP 503 (service offline)");
+      throw new ProviderError(JRCT_503_SEARCH_MESSAGE, "jrct", false);
+    }
+    throw error;
+  }
   const { document } = parseHTML(await response.text());
   const count = clean(document.querySelector(".alert-success")?.textContent ?? null).match(/([\d,]+)件/u);
   const table = document.querySelector("table.table-search");
@@ -90,10 +109,82 @@ export async function searchJrct(params: DatabaseSearch, signal?: AbortSignal): 
   };
 }
 
+async function readJrctFromPortal(id: string, signal?: AbortSignal): Promise<DatabaseRecord> {
+  const url = `${PORTAL_BASE}/en/detail?trial_id=${encodeURIComponent(id)}`;
+  const response = await databaseFetch(url, signal, { html: true });
+  const { document } = parseHTML(await response.text());
+  const title = clean(document.querySelector("h2")?.textContent ?? null);
+  if (title.length === 0 || !document.body.textContent.includes(id)) {
+    throw new ProviderError(
+      "MHLW NIPH portal detail identity/title was not recognized; refusing an incomplete record.",
+      "jrct",
+      false,
+    );
+  }
+  let heading = "Basic Information";
+  const fields: Array<{ name: string; value: string; heading: string }> = [];
+  for (const el of document.querySelectorAll("h3, h4, table tr")) {
+    if (el.tagName === "H3" || el.tagName === "H4") {
+      const text = clean(el.textContent);
+      if (text.length > 0) heading = text;
+      continue;
+    }
+    const headers = Array.from(el.children)
+      .filter((cell) => cell.tagName === "TH")
+      .map((cell) => clean(cell.textContent));
+    const values = Array.from(el.children)
+      .filter((cell) => cell.tagName === "TD")
+      .map((cell) => clean(cell.textContent));
+    const name = headers.join(" / ");
+    const value = values.join(" | ");
+    if (name.length > 0 && value.length > 0) fields.push({ name, value, heading });
+  }
+  if (!fields.some((f) => f.value.includes(id))) {
+    fields.unshift({ name: "Registration ID", value: id, heading: "Basic Information" });
+  }
+  const links = Array.from(document.querySelectorAll("table a[href]")).flatMap((a) => {
+    const href = a.getAttribute("href");
+    if (href == null || href.trim().length === 0) return [];
+    let resolved: URL;
+    try {
+      resolved = new URL(href, url);
+    } catch {
+      return [];
+    }
+    if (!/^https?:/u.test(resolved.protocol)) return [];
+    return [{ title: clean(a.textContent) || resolved.href, url: resolved.href }];
+  });
+  const sections = jrctSections(fields, links);
+  const coreSections = sections.filter((section) => PORTAL_CORE.test(section.title)).map((section) => section.id);
+  return databaseRecordSchema.parse({
+    source: "jrct",
+    id,
+    title,
+    url,
+    sourceUrl: url,
+    accessedAt: new Date().toISOString(),
+    version: fields.find((f) => /last\s+update|date\s+of\s+registration/iu.test(f.name))?.value ?? null,
+    taxonId: 9606,
+    coverage: COVERAGE + PORTAL_COVERAGE,
+    raw: { registrationId: id, fields, links },
+    sections,
+    coreSections: coreSections.length > 0 ? coreSections : sections.slice(0, 2).map((s) => s.id),
+  });
+}
+
 export async function readJrct(id: string, signal?: AbortSignal): Promise<DatabaseRecord> {
   if (!/^jRCT[a-z]?\d+$/u.test(id)) throw new BadRequestError("Use the exact jRCT registration ID returned by search.");
   const url = BASE + "/latest-detail/" + id;
-  const response = await databaseFetch(url, signal, { html: true });
+  let response: Awaited<ReturnType<typeof databaseFetch>>;
+  try {
+    response = await databaseFetch(url, signal, { html: true });
+  } catch (error) {
+    if (isHttp503ProviderError(error) && signal?.aborted !== true) {
+      log.warn({ id }, "jrct.mhlw.go.jp returned HTTP 503; falling back to rctportal.mhlw.go.jp");
+      return readJrctFromPortal(id, signal);
+    }
+    throw error;
+  }
   const { document } = parseHTML(await response.text());
   // Rows in page order, each under the h2 / h3 heading it appears beneath.
   let part = "",
@@ -154,6 +245,7 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
  * heading, administration, the trial's name, its purpose and content, and its progress.
  */
 const JRCT_CORE = /^(Registration|管理的事項|（１）(試験等|研究)の名称|（１）.*の目的及び内容|（２）.*の進捗状況)$/u;
+const PORTAL_CORE = /^(Basic Information|Outcome\(s\)|Registration)$/iu;
 /** One section per page heading, each field written as `label: value`, then the links. */
 function jrctSections(
   fields: Array<{ name: string; value: string; heading: string }>,
@@ -183,7 +275,7 @@ function jrctSections(
 
 /** Coverage and query inputs for the database guide. */
 export const jrctGuide =
-  "jrct: Japanese clinical research registration, study design, interventions and recruitment status. Free-text official registry search, then exact jRCT ID. Public HTML, all recruitment statuses; registration alone does not establish efficacy.";
+  "jrct: Japanese clinical research registration, study design, interventions and recruitment status. Free-text official registry search, then exact jRCT ID (exact-ID reads automatically fall back to MHLW's NIPH portal rctportal.mhlw.go.jp if jrct.mhlw.go.jp is offline). Public HTML, all recruitment statuses; registration alone does not establish efficacy.";
 
 /** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
 export const jrctExamples: readonly DatabaseExample[] = [

@@ -20,6 +20,8 @@ import {
  */
 
 const RXNORM_BASE = "https://rxnav.nlm.nih.gov/REST";
+const BRAND_DOSAGE_FORM_SUFFIX =
+  /\s+(?:ODT|ER|XR|SR|CR|DR|IR|LA|XL|CD|EC|HFA|IV|IM|SC|SQ|SL|DT|MR|PR|TR|SA|MD|FC|FCT|Oral|Tablets?|Capsules?|Injection|Solution|Suspension|Cream|Gel|Ointment|Patch|Spray|Inhaler)$/iu;
 const OPENFDA_PRODUCT_RXCUI_TTYS = new Set(["SCD"]);
 const OPENFDA_UNSUPPORTED_PRODUCT_TTYS = new Set([
   "SBD",
@@ -195,11 +197,32 @@ export async function resolveDrugIdentity(name: string, signal?: AbortSignal): P
   const inputName = name.trim();
   if (inputName.length === 0) throw new BadRequestError("Drug name is required");
 
-  const qs = new URLSearchParams({ name: inputName, search: "2" });
-  const raw = rawRxcuiResponseSchema.parse(
-    await fetchJson(`${RXNORM_BASE}/rxcui.json?${qs.toString()}`, `resolve ${inputName}`, signal),
-  );
-  const ids = [...new Set(raw.idGroup?.rxnormId ?? [])];
+  const lookupExactIds = async (term: string): Promise<string[]> => {
+    const qs = new URLSearchParams({ name: term, search: "2" });
+    const raw = rawRxcuiResponseSchema.parse(
+      await fetchJson(`${RXNORM_BASE}/rxcui.json?${qs.toString()}`, `resolve ${term}`, signal),
+    );
+    return [...new Set(raw.idGroup?.rxnormId ?? [])];
+  };
+
+  let ids = await lookupExactIds(inputName);
+  let concepts: RxNormConcept[] = [];
+
+  if (ids.length === 0) {
+    // FDA brand names often carry a trailing dosage-form/release modifier (e.g. "Nurtec ODT")
+    // that RxNorm omits from its BN concept ("Nurtec"). Accept only a unique exact BN match.
+    const stem = inputName.replace(BRAND_DOSAGE_FORM_SUFFIX, "").trim();
+    if (stem.length > 0 && stem !== inputName) {
+      const stemIds = await lookupExactIds(stem);
+      if (stemIds.length === 1 && stemIds[0] != null) {
+        const stemConcept = await getConcept(stemIds[0], signal);
+        if (stemConcept != null && stemConcept.tty === "BN") {
+          ids = stemIds;
+          concepts = [stemConcept];
+        }
+      }
+    }
+  }
 
   if (ids.length === 0) {
     const suggestions = await approximateSuggestions(inputName, signal);
@@ -212,9 +235,11 @@ export async function resolveDrugIdentity(name: string, signal?: AbortSignal): P
     );
   }
 
-  const concepts = (await Promise.all(ids.map((id) => getConcept(id, signal)))).filter(
-    (concept): concept is RxNormConcept => concept != null,
-  );
+  if (concepts.length === 0) {
+    concepts = (await Promise.all(ids.map((id) => getConcept(id, signal)))).filter(
+      (concept): concept is RxNormConcept => concept != null,
+    );
+  }
   if (concepts.length !== 1) {
     throw new BadRequestError(
       `RxNorm returned ${concepts.length} exact concepts for "${inputName}"; specify an unambiguous ingredient, brand, or product name.`,

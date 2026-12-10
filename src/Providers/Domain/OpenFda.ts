@@ -227,7 +227,16 @@ function exactGroupClause(field: string, terms: string[]): string {
   return `(${clauses.join(" OR ")})`;
 }
 
+function brandExactVariants(identity: DrugIdentity): string[] {
+  const term = identity.openFdaSearchTerm.trim();
+  const input = identity.inputName.trim();
+  return [...new Set([term, term.toUpperCase(), input, input.toUpperCase()].filter((v) => v.length > 0))];
+}
+
 function labelSearchExpression(identity: DrugIdentity): string {
+  if (identity.queryScope === "brand") {
+    return exactGroupClause(labelSearchField(identity), brandExactVariants(identity));
+  }
   if (identity.queryScope !== "ingredient") {
     return exactClause(labelSearchField(identity), labelSearchTerm(identity));
   }
@@ -314,14 +323,32 @@ export async function findDrugLabels(
 ): Promise<FdaDrugLabelLookup> {
   const spec = buildFdaDrugLabelSearchSpec(identity);
   const resolvedIdentity = spec.identity;
-  const qs = new URLSearchParams({
-    search: spec.searchExpression,
-    limit: String(options.pageSize ?? LABEL_DISCOVERY_LIMIT),
-    skip: String(options.offset ?? 0),
-    sort: "set_id:asc",
-  });
-  const sourceUrl = `${OPENFDA_BASE}/drug/label.json?${qs.toString()}`;
-  const fetched = await fetchOpenFda(sourceUrl, `label search ${resolvedIdentity.matchedConcept.name}`, signal);
+  const buildLabelUrl = (search: string): string => {
+    const qs = new URLSearchParams({
+      search,
+      limit: String(options.pageSize ?? LABEL_DISCOVERY_LIMIT),
+      skip: String(options.offset ?? 0),
+      sort: "set_id:asc",
+    });
+    return `${OPENFDA_BASE}/drug/label.json?${qs.toString()}`;
+  };
+  let sourceUrl = buildLabelUrl(spec.searchExpression);
+  let fetched = await fetchOpenFda(sourceUrl, `label search ${resolvedIdentity.matchedConcept.name}`, signal);
+  if (!fetched.found && resolvedIdentity.queryScope === "brand") {
+    // Some SPL brands include a dosage-form suffix (e.g. "NURTEC ODT") when queried by base BN ("Nurtec").
+    const phraseUrl = buildLabelUrl(
+      `openfda.brand_name:"${escapeSearchValue(resolvedIdentity.openFdaSearchTerm.trim())}"`,
+    );
+    const phraseFetched = await fetchOpenFda(
+      phraseUrl,
+      `label brand fallback ${resolvedIdentity.matchedConcept.name}`,
+      signal,
+    );
+    if (phraseFetched.found) {
+      sourceUrl = phraseUrl;
+      fetched = phraseFetched;
+    }
+  }
   if (!fetched.found)
     return fdaDrugLabelLookupSchema.parse({ status: "not_found", identity: resolvedIdentity, sourceUrl });
 
@@ -423,6 +450,11 @@ function canonicalSearchTerm(identity: DrugIdentity): string {
 }
 
 function canonicalSafetySearchTerms(identity: DrugIdentity): string[] {
+  if (identity.queryScope === "brand") {
+    const canonical = canonicalSearchTerm(identity);
+    const rawInput = identity.inputName.trim().toUpperCase();
+    return [...new Set([rawInput, canonical].filter((term) => term.length > 0))];
+  }
   if (identity.queryScope !== "ingredient") return [canonicalSearchTerm(identity)];
   const group = identity.ingredientGroups[0];
   if (group == null) return [identity.openFdaSearchTerm.trim().toUpperCase()];

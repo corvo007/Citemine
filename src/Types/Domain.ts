@@ -365,14 +365,16 @@ export const getDrugLabelBodySchema = z
       .min(1)
       .optional()
       .describe(
-        "Ingredient, brand or product name. Returns the matching SPL candidates, or the label itself when only one set matches. Give drugName or setId, not both",
+        "Ingredient, brand or product name. Returns the matching SPL candidates, or the label itself when only one set matches. Ignored when setId is provided",
       ),
     setId: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe("SPL set ID from a candidate list; returns that one cite-ready label"),
+      .describe(
+        "SPL set ID from a candidate list; returns that one cite-ready label (when provided, drugName is ignored)",
+      ),
     // The frozen typed snapshot retains every supported section; this only selects what the caller sees.
     sections: z
       .array(fdaLabelSectionSchema)
@@ -396,8 +398,8 @@ export const getDrugLabelBodySchema = z
       .describe("With drugName: candidates per list, 1–100 (default 20)"),
     ...evidenceReadShape,
   })
-  .refine((body) => Number(body.drugName != null) + Number(body.setId != null) === 1, {
-    message: "Provide exactly one of drugName or setId",
+  .refine((body) => body.drugName != null || body.setId != null, {
+    message: "Provide setId (to read one label) or drugName (to list candidates)",
   });
 export type GetDrugLabelBody = z.infer<typeof getDrugLabelBodySchema>;
 

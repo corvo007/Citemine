@@ -129,7 +129,7 @@ export function registerTrialAndDrugTools(server: McpServer): void {
 
   server.tool(
     "get_drug_label",
-    "Resolve an ingredient/brand/product name to current FDA Structured Product Label (SPL) candidates, or fetch one exact SPL set by setId. Multiple label sets are never selected silently: choose the candidate whose brand/application/product type/route matches the claim, then call again with setId. The selected SPL supports current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
+    "Resolve an ingredient/brand/product name to current FDA Structured Product Label (SPL) candidates, or fetch one exact SPL set by setId (when setId is provided, it takes precedence and drugName is ignored). Multiple label sets are never selected silently: choose the candidate whose brand/application/product type/route matches the claim, then call again with setId. The selected SPL supports current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
     getDrugLabelBodySchema.shape,
     async (params, extra) => {
       await ensureDaemon();
