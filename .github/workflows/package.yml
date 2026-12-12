@@ -115,9 +115,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          PRERELEASE_FLAG=""
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
           gh release create "${GITHUB_REF_NAME}" \
             --title "CiteMine ${GITHUB_REF_NAME}" \
-            --notes "Single-executable builds — one \`citemine.exe\` (Windows) / \`./citemine\` (macOS/Linux) + sidecar native addons (resources/ + node_modules/). No Node/Python required. Local PDF extraction models download on first use." \
-            --prerelease 2>/dev/null || true
-          gh release upload "${GITHUB_REF_NAME}" release-sea/citemine-${{ matrix.target }}.* --clobber
-          gh release upload "${GITHUB_REF_NAME}" release-desktop/CiteMine-* --clobber
+            --notes "Desktop installers (macOS, Windows, Linux) and standalone single-executable builds (CLI / MCP / server). No Node/Python required. Local PDF extraction models download on first use." \
+            ${PRERELEASE_FLAG} 2>/dev/null || true
+          shopt -s nullglob
+          SEA_ASSETS=(release-sea/citemine-${{ matrix.target }}.*)
+          DESKTOP_ASSETS=(release-desktop/CiteMine-* release-desktop/latest*.yml release-desktop/*.blockmap)
+          if (( ${#SEA_ASSETS[@]} > 0 )); then
+            gh release upload "${GITHUB_REF_NAME}" "${SEA_ASSETS[@]}" --clobber
+          fi
+          if (( ${#DESKTOP_ASSETS[@]} > 0 )); then
+            gh release upload "${GITHUB_REF_NAME}" "${DESKTOP_ASSETS[@]}" --clobber
+          fi

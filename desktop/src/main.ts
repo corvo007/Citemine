@@ -4,8 +4,9 @@ import { guardNavigation } from "./navigation.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { applicationMenu, shellLanguage } from "./menu.js";
+import { applicationMenu, shellLanguage, type ShellLanguage } from "./menu.js";
 import { loadingPage } from "./loading.js";
+import { createDesktopUpdater, type DesktopUpdater } from "./updater.js";
 
 app.setName("CiteMine");
 const profile = app.commandLine.getSwitchValue("user-data-dir");
@@ -21,8 +22,21 @@ if (profile.length > 0) {
 }
 let window: BrowserWindow | null = null;
 let windowOrigin = "";
+let currentLanguage: ShellLanguage = "en";
+let updater: DesktopUpdater | null = null;
 let opening: Promise<void> | undefined;
 let recovering: Promise<void> | undefined;
+
+function applyShellMenu(language: ShellLanguage): void {
+  currentLanguage = language;
+  Menu.setApplicationMenu(
+    applicationMenu(language, {
+      onCheckForUpdates: () => {
+        void updater?.checkForUpdates({ manual: true });
+      },
+    }),
+  );
+}
 
 /** Chromium's ERR_ABORTED: a newer navigation replaced this one; not a backend failure. */
 const ERR_ABORTED = -3;
@@ -120,7 +134,7 @@ async function createWindow(): Promise<void> {
   next.webContents.on("did-finish-load", () => {
     next.webContents
       .executeJavaScript("document.documentElement.lang")
-      .then((language: unknown) => Menu.setApplicationMenu(applicationMenu(shellLanguage([language]))))
+      .then((language: unknown) => applyShellMenu(shellLanguage([language])))
       .catch((error: unknown) => console.warn("CiteMine could not read the page language", error));
   });
   // The window answers the click at once: the service takes seconds to start, about 20 s on a first launch.
@@ -151,6 +165,7 @@ async function createWindow(): Promise<void> {
     }
   });
   await next.loadURL(origin);
+  updater?.scheduleStartupCheck();
   // After the first load: a failed first load is reported by openWindow instead.
   next.webContents.on("did-fail-load", (_event, errorCode, _description, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === ERR_ABORTED || URL.parse(validatedURL)?.origin !== origin) return;
@@ -173,7 +188,12 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(async () => {
-      Menu.setApplicationMenu(applicationMenu(shellLanguage(app.getPreferredSystemLanguages())));
+      updater = createDesktopUpdater({
+        getWindow: () => window,
+        getWindowOrigin: () => windowOrigin,
+        getLanguage: () => currentLanguage,
+      });
+      applyShellMenu(shellLanguage(app.getPreferredSystemLanguages()));
       const isTrustedPageEvent = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean => {
         const fromMainFrame =
           window != null &&
@@ -183,7 +203,22 @@ if (!app.requestSingleInstanceLock()) {
       };
       ipcMain.on("citemine:language-changed", (event, language: unknown) => {
         if (!isTrustedPageEvent(event)) return;
-        Menu.setApplicationMenu(applicationMenu(shellLanguage([language])));
+        applyShellMenu(shellLanguage([language]));
+      });
+      ipcMain.handle("citemine:get-update-state", (event) => {
+        if (!isTrustedPageEvent(event) || updater == null) return null;
+        return updater.getState();
+      });
+      ipcMain.handle("citemine:check-for-updates", async (event) => {
+        if (!isTrustedPageEvent(event) || updater == null) return null;
+        return updater.checkForUpdates({ manual: false });
+      });
+      ipcMain.handle("citemine:install-update", async (event) => {
+        if (!isTrustedPageEvent(event) || updater == null) return { ok: false };
+        return updater.installUpdate();
+      });
+      app.on("before-quit", () => {
+        void updater?.prepareBeforeQuit();
       });
       ipcMain.handle("citemine:pick-directory", async (event, defaultPath: unknown): Promise<string | null> => {
         if (!isTrustedPageEvent(event) || window == null) return null;

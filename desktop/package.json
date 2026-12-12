@@ -17,6 +17,7 @@
     "test": "node scripts/smoke.mjs"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "zod": "4.3.6"
   },
   "devDependencies": {
@@ -58,6 +59,13 @@
     ],
     "npmRebuild": false,
     "artifactName": "CiteMine-${version}-${os}-${arch}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "corvo007",
+        "repo": "Citemine"
+      }
+    ],
     "mac": {
       "target": [
         "dmg",
@@ -75,7 +83,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "include": "nsis/installer.nsh"
     },
     "linux": {
       "target": [

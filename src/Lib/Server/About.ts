@@ -7,8 +7,10 @@ import { resolveDataDir, resolveResource } from "@/Lib/Paths";
 import { CITEMINE_LICENSE, getDaemonEnvironment } from "@/Lib/Server/Version";
 import { daemonAboutSchema, type DaemonAbout, type DaemonAboutDependency } from "@/Types/Daemon";
 
-const REPOSITORY_URL = "https://github.com/corvo007/Citemine";
-const RELEASES_URL = `${REPOSITORY_URL}/releases`;
+export const REPOSITORY_OWNER = "corvo007";
+export const REPOSITORY_NAME = "Citemine";
+export const REPOSITORY_URL = `https://github.com/${REPOSITORY_OWNER}/${REPOSITORY_NAME}`;
+export const RELEASES_URL = `${REPOSITORY_URL}/releases`;
 
 const CORE_DEPENDENCIES = ["@citemine/docext", "@lancedb/lancedb", "better-sqlite3", "hono"] as const;
 

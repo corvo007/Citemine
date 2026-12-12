@@ -17,6 +17,7 @@ export function shellLanguage(tags: readonly unknown[]): ShellLanguage {
 const LABELS = {
   zh: {
     about: "关于 CiteMine",
+    checkForUpdates: "检查更新…",
     services: "服务",
     hide: "隐藏 CiteMine",
     hideOthers: "隐藏其他",
@@ -42,9 +43,11 @@ const LABELS = {
     minimize: "最小化",
     zoom: "缩放",
     front: "前置全部窗口",
+    help: "帮助",
   },
   en: {
     about: "About CiteMine",
+    checkForUpdates: "Check for Updates…",
     services: "Services",
     hide: "Hide CiteMine",
     hideOthers: "Hide Others",
@@ -70,11 +73,16 @@ const LABELS = {
     minimize: "Minimize",
     zoom: "Zoom",
     front: "Bring All to Front",
+    help: "Help",
   },
 } as const;
 
+export interface MenuHandlers {
+  onCheckForUpdates?: () => void;
+}
+
 /** The application menu with labels of its own: Electron's role menus name themselves in English only. */
-export function applicationMenu(language: ShellLanguage): Menu {
+export function applicationMenu(language: ShellLanguage, handlers: MenuHandlers = {}): Menu {
   const l = LABELS[language];
   const mac = process.platform === "darwin";
   const separator: MenuItemConstructorOptions = { type: "separator" };
@@ -85,6 +93,7 @@ export function applicationMenu(language: ShellLanguage): Menu {
             label: "CiteMine",
             submenu: [
               { role: "about", label: l.about },
+              { label: l.checkForUpdates, click: () => handlers.onCheckForUpdates?.() },
               separator,
               { role: "services", label: l.services },
               separator,
@@ -131,6 +140,14 @@ export function applicationMenu(language: ShellLanguage): Menu {
         ...(mac ? [separator, { role: "front" as const, label: l.front }] : [{ role: "close" as const, label: l.closeWindow }]),
       ],
     },
+    ...(!mac
+      ? [
+          {
+            label: l.help,
+            submenu: [{ label: l.checkForUpdates, click: () => handlers.onCheckForUpdates?.() }],
+          },
+        ]
+      : []),
   ];
   return Menu.buildFromTemplate(template);
 }

@@ -1,7 +1,7 @@
 # 桌面版（Electron 薄壳）与后端托管前端设计
 
 > 日期：2026-10-26
-> 状态：阶段 0–1 于 10-27 完成；阶段 2 Electron 薄壳与安装包于 10-28 实现，macOS 验证见 `docs/reports/2026-10-28-electron-shell-validation.md`；跨平台首次安装实测和阶段 3 自动更新待做；10-31 修复版本身份与后端退出后的窗口恢复（§8）
+> 状态：阶段 0–2、三平台首次安装实测与阶段 3 自动更新（2026-12-11：`electron-updater` + NSIS 停旧进程脚本 + 后端只读 `/api/daemon/update-check` + CI `latest*.yml` 发布）均已实施；§8.4 其余待定项已于 12-11 定案收口（保留 SEA zip、保持 NSIS 差分与 AppImage 默认压缩、Tauri 原型与裁剪 LanceDB 移入 `shelved.md`）；剩余发正式双版本 tag 时的 Windows / Linux 真实跨版本自动升级验收
 > 研究类型：验证型（"时机是否成熟"）+ 比较型（Electron / Tauri / 不加壳）
 > 前置：`docs/plans/2026-03-14-electron-architecture.md`（本文件取代其进程内方案）、`docs/plans/2026-04-09-distribution-design.md`（单守护进程 + 瘦客户端；§6.2 数据目录）、`docs/research/2026-04-01-single-executable-packaging.md`（SEA Session 3–5）、`docs/plans/2026-04-24-deployment-forms-and-defaults.md`
 
@@ -416,3 +416,13 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
 - **Linux AppImage 未改**：现用的旧版 toolset 默认 gzip；`appImage.compression: "xz"` 更小，但 AppImage 每次启动都从 squashfs 现读现解压，xz 解压最慢；新版 toolset（1.0.x，标为 beta）默认 zstd。本机没有 mksquashfs，没有实测，待定。
 
 **12-05 第 2 条已实施**：模型改为首次使用时下载，见 `docs/plans/2026-12-05-local-models-first-use-download.md`。本机 macOS arm64 实测 dmg 从 506 MB 降到 252 MB，SEA 压缩包从 393 MB 降到 138 MB。12-04 还调研了把壳换成 Tauri（新文档 §6 记了结论与下一步），用户定先做这一条。
+
+**12-11 §8.4 收口与阶段 3 实施**：
+- **§8.4 定案**：保留独立 SEA zip 随 Release 一起发布（`.github/workflows/package.yml` 已包含，零额外构建成本）；保持 NSIS 默认 `differentialPackage: true`（支撑阶段 3 差分升级）与 AppImage 默认压缩不折腾；将 **Tauri 壳原型**与 **裁剪 LanceDB** 正式移入 `docs/plans/shelved.md` 搁置。
+- **阶段 3 自动更新已实施**：
+  - `desktop/src/updater.ts` 接入 `electron-updater`（GitHub Releases `corvo007/Citemine`）：Win / Linux 启动延迟 10 s 静默检查并直接后台下载（`autoDownload = true`），下载完弹窗询问立即重启安装或退出时安装；macOS 设 `autoDownload = false`，发现新版弹窗引导打开 Release 下载页；菜单栏与设置 →「关于」页提供手动检查更新。
+  - Windows 文件锁双保险：壳内点击立即更新先 `POST /shutdown/idle`（返回 `409` 任务运行中提示等待、不强杀；返回 `200` 轮询至退出再 `quitAndInstall`）+ `desktop/nsis/installer.nsh` 在 `customInit` / `customUnInstall` 兜底 `taskkill /IM "citemine.exe" /F /T`。
+  - Docker / 独立 CLI / Web 只读更新检查：新增 `GET /api/daemon/update-check`（30 分钟内存缓存、`?force=true` 强刷，只检查不自动更新），设置 →「关于」页在 Docker 模式下附带一键复制升级命令 `git pull && docker compose up -d --build`。
+  - `.github/workflows/package.yml`：仅带 `-` 的预发布 tag 传 `--prerelease`，并同步上传 `release-desktop/latest*.yml` 与 `*.blockmap`。
+- **12-11 阿里云 Windows Server 2022 实机验收通过**（`ap-northeast-1c` `ecs.e-c1m2.xlarge` 抢占式，测后已强制释放、零残留）：`yarn --cwd desktop package` 产出 `CiteMine-0.1.0-win-x64.exe`（238.9 MB）、`CiteMine-0.1.0-win-x64.exe.blockmap`（251 KB）与 `latest.yml`（349 B，含完整 sha512/size）；安装后启动安装目录内 `citemine.exe`（2 个进程：supervisor + daemon 锁定文件），静默覆盖升级（`PROCS_BEFORE_UPGRADE=2 → UPGRADE_EXIT=0, PROCS_AFTER_UPGRADE=0`）与静默卸载（`PROCS_BEFORE_UNINSTALL=2 → UNINSTALL_EXIT=0, PROCS_AFTER_UNINSTALL=0, EXE_AFTER_UNINSTALL=False`）全通过，实测验证 `desktop/nsis/installer.nsh` 解除文件锁有效；`GET /api/daemon/update-check?force=true` 实网调用返回规范 JSON。
+- **12-10 引导页 UI 轻微项已修**：`frontend/src/Features/Onboarding/StepModels.tsx` 自定义服务 Embedding / Reranker 模型输入框由 `grid-cols-2` 改为单栏纵向排列，避免长模型名末尾溢出。

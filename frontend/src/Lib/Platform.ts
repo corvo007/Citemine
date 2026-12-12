@@ -19,6 +19,22 @@ export function isApplePlatform(): boolean {
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 
+export interface DesktopUpdateState {
+  status: "idle" | "checking" | "available" | "downloading" | "downloaded" | "not-available" | "error" | "disabled";
+  currentVersion: string;
+  latestVersion: string | null;
+  percent: number | null;
+  releaseUrl: string;
+  canAutoInstall: boolean;
+  message: string | null;
+}
+
+export interface DesktopInstallResult {
+  ok: boolean;
+  busy?: boolean;
+  message?: string;
+}
+
 declare global {
   interface Window {
     /** The desktop shell's bridge (desktop/src/preload.cts); absent in a browser. */
@@ -26,6 +42,10 @@ declare global {
       languageChanged: (language: string) => void;
       pickDirectory?: (defaultPath?: string) => Promise<string | null>;
       restartApp?: () => Promise<void>;
+      getUpdateState?: () => Promise<DesktopUpdateState | null>;
+      checkForUpdates?: () => Promise<DesktopUpdateState | null>;
+      installUpdate?: () => Promise<DesktopInstallResult>;
+      onUpdateStateChanged?: (listener: (state: DesktopUpdateState) => void) => () => void;
     };
   }
 }
@@ -48,4 +68,32 @@ export async function restartDesktopApp(): Promise<boolean> {
   if (restart == null) return false;
   await restart();
   return true;
+}
+
+/** Reads the desktop auto-updater state from the shell; returns null outside the desktop app. */
+export async function getDesktopUpdateState(): Promise<DesktopUpdateState | null> {
+  const fn = window.citemineDesktop?.getUpdateState;
+  if (fn == null) return null;
+  return fn();
+}
+
+/** Triggers an update check in the desktop shell; returns null outside the desktop app. */
+export async function checkDesktopForUpdates(): Promise<DesktopUpdateState | null> {
+  const fn = window.citemineDesktop?.checkForUpdates;
+  if (fn == null) return null;
+  return fn();
+}
+
+/** Requests the desktop shell to stop an idle daemon and install a downloaded update. */
+export async function installDesktopUpdate(): Promise<DesktopInstallResult> {
+  const fn = window.citemineDesktop?.installUpdate;
+  if (fn == null) return { ok: false };
+  return fn();
+}
+
+/** Subscribes to desktop auto-updater state transitions; returns an unsubscribe function. */
+export function subscribeDesktopUpdateState(listener: (state: DesktopUpdateState) => void): () => void {
+  const sub = window.citemineDesktop?.onUpdateStateChanged;
+  if (sub == null) return () => {};
+  return sub(listener);
 }

@@ -75,6 +75,7 @@ GET  /health          → { status, service: "citemine", version, build, dataDir
 POST /shutdown        → 优雅关闭（CLI `citemine stop`）
 POST /shutdown/idle   → 仅在没有运行中任务时关闭，否则 409；发行版客户端替换旧发行版守护进程时使用（`Lib/Server/DaemonClient.ts`）
 GET  /api/daemon/about → DaemonAbout：版本号、Git 提交哈希、SEA 构建哈希、构建时间、运行模式、核心依赖版本与本地数据/日志/资源/可执行文件路径
+GET  /api/daemon/update-check[?force=true] → DaemonUpdateCheck：只读检查 GitHub Releases（`corvo007/Citemine`）最新正式版本并与当前版本比较（默认内存缓存 30 分钟，传 `force=true` 绕过缓存），返回 `{ currentVersion, latestVersion, hasUpdate, releaseUrl, releaseNotesUrl, publishedAt, deploymentKind, checkedAt, error }`；仅提示，不执行下载或安装
 GET  /api/daemon/last-exit → DaemonExit | null：上一个守护进程非正常退出（退出码非 0 或被信号终止）时 supervisor 记下的 { exitCode, signal, startedAt, exitedAt, stderrTail }；正常退出（空闲、stop）和启动失败（已由 start-error 报告）不记
 POST /api/daemon/last-exit { action: "dismiss" } → 用户看过后清掉提示；每次异常退出仍留在 logs/daemon-exit.log
 GET  /api/daemon/logs?source=app|stderr|exit&level=all|warn|error&limit=200[&export=true] → 默认返回脱敏后的近期日志 DaemonLogsResponse；传 `export=true` 时返回 DaemonDiagnosticsExport（{ fileName, content, environment }，打包异常退出、stderr、告警错误与请求记录供附到 GitHub Issue；脱敏先按本机配置的密钥值替换，再按常见格式兜底）

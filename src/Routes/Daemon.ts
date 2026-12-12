@@ -19,6 +19,7 @@ import {
 } from "@/Lib/Mcp/Setup";
 import { isAuthEnabled, isRemoteAccessConfigured } from "@/Lib/Server/LocalServerSecurity";
 import { getDaemonAbout } from "@/Lib/Server/About";
+import { checkForDaemonUpdate } from "@/Lib/Server/UpdateCheck";
 import { dismissDaemonExit, readDaemonExit } from "@/Lib/Server/DaemonExit";
 import { buildDiagnosticsBundle, readDaemonLogs } from "@/Lib/Server/Diagnostics";
 import { configuredSecrets } from "@/Services/Settings";
@@ -27,6 +28,7 @@ import {
   daemonDataDirUpdateSchema,
   daemonExitActionSchema,
   daemonLogsQuerySchema,
+  daemonUpdateCheckQuerySchema,
   type DaemonDataDirState,
 } from "@/Types/Daemon";
 import { mcpClientsActionResponseSchema, mcpClientsActionSchema, mcpClientsResponseSchema } from "@/Types/McpSetup";
@@ -66,6 +68,28 @@ daemonRoute.get(
     responses: { 200: { description: "DaemonAbout" } },
   }),
   async (c) => c.json(await getDaemonAbout()),
+);
+
+/** GET /api/daemon/update-check — check GitHub Releases for a newer version (read-only, never downloads or installs). */
+daemonRoute.get(
+  "/update-check",
+  describeRoute({
+    tags: ["System"],
+    summary: "检查 GitHub Releases 是否有新版本（只检查不更新）",
+    description:
+      "查询 GitHub Releases 最新正式版本并与当前版本比较，默认内存缓存 30 分钟；传 `?force=true` 跳过缓存。仅检查提示，不执行下载或安装。",
+    responses: { 200: { description: "DaemonUpdateCheck" } },
+  }),
+  zValidator("query", daemonUpdateCheckQuerySchema),
+  async (c) => {
+    const query = c.req.valid("query");
+    return c.json(
+      await checkForDaemonUpdate({
+        force: query.force === "true",
+        signal: c.req.raw.signal,
+      }),
+    );
+  },
 );
 
 /** GET /api/daemon/last-exit — how the previous daemon ended when it did not exit cleanly, or null. */

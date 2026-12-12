@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Cpu,
+  Download,
   ExternalLink,
   FolderOpen,
   GitCommitHorizontal,
@@ -19,8 +20,15 @@ import { writePlainText } from "@/Features/Export/Clipboard";
 import { api } from "@/Lib/Api/Client";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { isDesktopApp } from "@/Lib/Platform";
-import type { DaemonAbout, DaemonRuntimeMode } from "@/Types/Daemon";
+import {
+  checkDesktopForUpdates,
+  getDesktopUpdateState,
+  installDesktopUpdate,
+  isDesktopApp,
+  subscribeDesktopUpdateState,
+  type DesktopUpdateState,
+} from "@/Lib/Platform";
+import type { DaemonAbout, DaemonRuntimeMode, DaemonUpdateCheck } from "@/Types/Daemon";
 import { TelemetrySetting } from "@/Features/Telemetry/TelemetrySetting";
 import { DataDirControl } from "@/Features/Settings/DataDirControl";
 
@@ -62,6 +70,8 @@ function buildCopySummary(about: DaemonAbout, desktop: boolean): string {
   return lines.join("\n");
 }
 
+const DOCKER_UPGRADE_CMD = "git pull && docker compose up -d --build";
+
 export function AboutSection({
   onOpenLogs,
   onSuccess,
@@ -76,8 +86,14 @@ export function AboutSection({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<UiMessage | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [desktopUpdate, setDesktopUpdate] = useState<DesktopUpdateState | null>(null);
+  const [daemonUpdate, setDaemonUpdate] = useState<DaemonUpdateCheck | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateBusyMessage, setUpdateBusyMessage] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const desktop = isDesktopApp();
+  const hasDesktopUpdater = desktop && window.citemineDesktop?.checkForUpdates != null;
 
   const loadAbout = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -95,11 +111,72 @@ export function AboutSection({
   useEffect(() => {
     const controller = new AbortController();
     void loadAbout(controller.signal);
+    if (hasDesktopUpdater) {
+      void getDesktopUpdateState()
+        .then((next) => {
+          if (!controller.signal.aborted && next != null) setDesktopUpdate(next);
+        })
+        .catch(() => {
+          /* ignore shell bridge read error; user can retry via button */
+        });
+      const unsubscribe = subscribeDesktopUpdateState((next) => {
+        setDesktopUpdate(next);
+        setUpdateBusyMessage(null);
+      });
+      return () => {
+        controller.abort();
+        unsubscribe();
+        if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+      };
+    }
+    void api
+      .checkDaemonUpdate(false, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setDaemonUpdate(res);
+      })
+      .catch(() => {
+        /* passive startup check stays silent; manual click surfaces errors */
+      });
     return () => {
       controller.abort();
       if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
     };
-  }, [loadAbout]);
+  }, [hasDesktopUpdater, loadAbout]);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateBusyMessage(null);
+    try {
+      if (hasDesktopUpdater && desktopUpdate?.status !== "disabled") {
+        const next = await checkDesktopForUpdates();
+        if (next != null) {
+          setDesktopUpdate(next);
+          if (next.status !== "disabled") return;
+        }
+      }
+      const res = await api.checkDaemonUpdate(true);
+      setDaemonUpdate(res);
+    } catch (err) {
+      onError(readError(err));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    setInstallingUpdate(true);
+    setUpdateBusyMessage(null);
+    try {
+      const outcome = await installDesktopUpdate();
+      if (!outcome.ok && outcome.busy === true) {
+        setUpdateBusyMessage(outcome.message ?? t("settings.aboutUpdateBusy"));
+      }
+    } catch (err) {
+      onError(readError(err));
+    } finally {
+      setInstallingUpdate(false);
+    }
+  };
 
   const copyValue = async (key: string, text: string, successKey: string) => {
     try {
@@ -276,11 +353,131 @@ export function AboutSection({
                 </>
               )}
 
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={checkingUpdate || desktopUpdate?.status === "checking"}
+                disabled={desktopUpdate?.status === "downloading"}
+                onClick={() => void handleCheckUpdate()}
+              >
+                <RefreshCw size={13} />
+                {checkingUpdate || desktopUpdate?.status === "checking"
+                  ? t("settings.aboutCheckingUpdate")
+                  : t("settings.aboutCheckUpdate")}
+              </Button>
+
               <Button variant="ghost" size="sm" onClick={onOpenLogs}>
                 <ScrollText size={13} />
                 {t("settings.aboutOpenLogs")}
               </Button>
             </div>
+
+            {hasDesktopUpdater && desktopUpdate != null && desktopUpdate.status !== "idle" && desktopUpdate.status !== "disabled" && (
+              <div className="mt-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-xs text-ink-2">
+                {desktopUpdate.status === "checking" && <span>{t("settings.aboutCheckingUpdate")}</span>}
+                {desktopUpdate.status === "not-available" && (
+                  <span className="text-muted">{t("settings.aboutUpdateUpToDate")}</span>
+                )}
+                {desktopUpdate.status === "downloading" && desktopUpdate.latestVersion != null && (
+                  <span>
+                    {t("settings.aboutUpdateDownloading", {
+                      version: desktopUpdate.latestVersion,
+                      percent: desktopUpdate.percent ?? 0,
+                    })}
+                  </span>
+                )}
+                {desktopUpdate.status === "available" && desktopUpdate.latestVersion != null && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-ink">
+                      {t("settings.aboutUpdateAvailable", { version: desktopUpdate.latestVersion })}
+                    </span>
+                    <a
+                      href={desktopUpdate.releaseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline"
+                    >
+                      {t("settings.aboutUpdateDownloadPage")}
+                      <ExternalLink size={12} />
+                    </a>
+                  </div>
+                )}
+                {desktopUpdate.status === "downloaded" && desktopUpdate.latestVersion != null && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-ink">
+                      {t("settings.aboutUpdateReady", { version: desktopUpdate.latestVersion })}
+                    </span>
+                    <Button
+                      variant="primary"
+                      size="xs"
+                      icon={Download}
+                      loading={installingUpdate}
+                      onClick={() => void handleInstallUpdate()}
+                    >
+                      {t("settings.aboutUpdateInstallNow")}
+                    </Button>
+                  </div>
+                )}
+                {desktopUpdate.status === "error" && (
+                  <span className="text-danger">
+                    {t("settings.aboutUpdateCheckFailed", { detail: desktopUpdate.message ?? "unknown" })}
+                  </span>
+                )}
+                {updateBusyMessage != null && <p className="mt-1.5 text-warn">{updateBusyMessage}</p>}
+              </div>
+            )}
+
+            {(!hasDesktopUpdater || desktopUpdate?.status === "disabled") && daemonUpdate != null && (
+              <div className="mt-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-xs text-ink-2">
+                {daemonUpdate.error != null ? (
+                  <span className="text-danger">
+                    {t("settings.aboutUpdateCheckFailed", { detail: daemonUpdate.error })}
+                  </span>
+                ) : daemonUpdate.hasUpdate && daemonUpdate.latestVersion != null ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-ink">
+                        {t("settings.aboutUpdateAvailable", { version: daemonUpdate.latestVersion })}
+                      </span>
+                      <a
+                        href={daemonUpdate.releaseUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline"
+                      >
+                        {t("settings.aboutUpdateDownloadPage")}
+                        <ExternalLink size={12} />
+                      </a>
+                    </div>
+                    {daemonUpdate.deploymentKind === "docker" && (
+                      <div className="space-y-1.5 border-t border-line pt-2">
+                        <p className="text-muted">{t("settings.aboutUpdateDockerHint")}</p>
+                        <div className="flex items-center justify-between gap-2 rounded bg-paper px-2.5 py-1.5 font-mono text-[11px] text-ink">
+                          <code className="truncate">{DOCKER_UPGRADE_CMD}</code>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyValue("docker-upgrade", DOCKER_UPGRADE_CMD, "settings.aboutUpdateDockerCmdCopied")
+                            }
+                            className="shrink-0 rounded p-1 text-faint transition-colors hover:bg-surface-2 hover:text-ink"
+                            aria-label={t("common.copy")}
+                            title={t("common.copy")}
+                          >
+                            {copiedKey === "docker-upgrade" ? (
+                              <Check size={12} className="text-ok" />
+                            ) : (
+                              <Copy size={12} />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-muted">{t("settings.aboutUpdateUpToDate")}</span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

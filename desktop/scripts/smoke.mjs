@@ -31,6 +31,7 @@ const env = {
   CITEMINE_INSTALL_DIR: installDir,
   CITEMINE_PORT: String(port),
   CITEMINE_IDLE_TIMEOUT: String(idleTimeoutMs),
+  CITEMINE_DISABLE_AUTO_UPDATE: "1",
 };
 delete env.ELECTRON_RUN_AS_NODE;
 const args = [`--user-data-dir=${join(work, "profile")}`];

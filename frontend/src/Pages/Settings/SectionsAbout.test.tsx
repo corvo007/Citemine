@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/Lib/I18n";
 import { api } from "@/Lib/Api/Client";
 import * as clipboard from "@/Features/Export/Clipboard";
-import type { DaemonAbout } from "@/Types/Daemon";
+import * as platform from "@/Lib/Platform";
+import type { DaemonAbout, DaemonUpdateCheck } from "@/Types/Daemon";
 import { AboutSection } from "./SectionsAbout";
 
 const SAMPLE_ABOUT: DaemonAbout = {
@@ -43,15 +44,29 @@ const SAMPLE_DATA_DIR = {
   pendingRestart: false,
 };
 
+const SAMPLE_UPDATE_UP_TO_DATE: DaemonUpdateCheck = {
+  currentVersion: "0.1.0",
+  latestVersion: "0.1.0",
+  hasUpdate: false,
+  releaseUrl: "https://github.com/corvo007/Citemine/releases/tag/v0.1.0",
+  releaseNotesUrl: "https://github.com/corvo007/Citemine/releases/tag/v0.1.0",
+  publishedAt: "2026-12-10T00:00:00Z",
+  deploymentKind: "desktop_or_sea",
+  checkedAt: "2026-12-11T00:00:00Z",
+  error: null,
+};
+
 describe("AboutSection", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("zh");
     vi.spyOn(api, "getDaemonAbout").mockResolvedValue(SAMPLE_ABOUT);
     vi.spyOn(api, "getDaemonDataDir").mockResolvedValue(SAMPLE_DATA_DIR);
+    vi.spyOn(api, "checkDaemonUpdate").mockResolvedValue(SAMPLE_UPDATE_UP_TO_DATE);
   });
 
   afterEach(() => {
     cleanup();
+    delete window.citemineDesktop;
     vi.restoreAllMocks();
   });
 
@@ -124,5 +139,66 @@ describe("AboutSection", () => {
     await waitFor(() => expect(setSpy).toHaveBeenCalledWith("/Volumes/Work/citemine-data"));
     expect(onSuccess).toHaveBeenCalledWith({ key: "settings.aboutDataDirSaved" });
     expect(await screen.findByRole("status")).toHaveTextContent("/Volumes/Work/citemine-data");
+  });
+
+  it("shows Docker upgrade command when a newer release exists in container mode", async () => {
+    const copySpy = vi.spyOn(clipboard, "writePlainText").mockResolvedValue(undefined);
+    const onSuccess = vi.fn();
+    vi.spyOn(api, "checkDaemonUpdate").mockResolvedValue({
+      ...SAMPLE_UPDATE_UP_TO_DATE,
+      latestVersion: "0.2.0",
+      hasUpdate: true,
+      releaseUrl: "https://github.com/corvo007/Citemine/releases/tag/v0.2.0",
+      deploymentKind: "docker",
+    });
+
+    render(<AboutSection onOpenLogs={vi.fn()} onSuccess={onSuccess} onError={vi.fn()} />);
+
+    expect(await screen.findByText("发现新版本 v0.2.0")).toBeInTheDocument();
+    expect(screen.getByText("git pull && docker compose up -d --build")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "复制" }));
+    await waitFor(() => expect(copySpy).toHaveBeenCalledWith("git pull && docker compose up -d --build"));
+    expect(onSuccess).toHaveBeenCalledWith({ key: "settings.aboutUpdateDockerCmdCopied" });
+  });
+
+  it("shows up-to-date status and re-checks when clicking Check for updates", async () => {
+    const checkSpy = vi.spyOn(api, "checkDaemonUpdate").mockResolvedValue(SAMPLE_UPDATE_UP_TO_DATE);
+    render(<AboutSection onOpenLogs={vi.fn()} onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    expect(await screen.findByText("当前已是最新版本")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+    await waitFor(() => expect(checkSpy).toHaveBeenCalledWith(true));
+  });
+
+  it("renders desktop downloaded update state and surfaces busy message when tasks are running", async () => {
+    vi.spyOn(platform, "isDesktopApp").mockReturnValue(true);
+    const installMock = vi.fn().mockResolvedValue({
+      ok: false,
+      busy: true,
+      message: "后台仍有任务正在运行",
+    });
+    window.citemineDesktop = {
+      languageChanged: vi.fn(),
+      getUpdateState: vi.fn().mockResolvedValue({
+        status: "downloaded",
+        currentVersion: "0.1.0",
+        latestVersion: "0.2.0",
+        percent: 100,
+        releaseUrl: "https://github.com/corvo007/Citemine/releases/tag/v0.2.0",
+        canAutoInstall: true,
+        message: null,
+      }),
+      checkForUpdates: vi.fn(),
+      installUpdate: installMock,
+      onUpdateStateChanged: vi.fn(() => () => {}),
+    };
+
+    render(<AboutSection onOpenLogs={vi.fn()} onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    expect(await screen.findByText(/新版本 v0\.2\.0 已下载完成/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "立即重启并更新" }));
+    await waitFor(() => expect(installMock).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("后台仍有任务正在运行")).toBeInTheDocument();
   });
 });

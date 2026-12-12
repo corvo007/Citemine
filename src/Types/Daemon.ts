@@ -148,3 +148,24 @@ export const daemonDataDirUpdateSchema = z.object({
   dataDir: z.string().trim().min(1).nullable(),
 });
 export type DaemonDataDirUpdate = z.infer<typeof daemonDataDirUpdateSchema>;
+
+export const daemonUpdateCheckQuerySchema = z.object({
+  force: z.enum(["true", "false"]).optional(),
+});
+export type DaemonUpdateCheckQuery = z.infer<typeof daemonUpdateCheckQuerySchema>;
+
+export const daemonUpdateDeploymentKindSchema = z.enum(["docker", "desktop_or_sea", "dev"]);
+export type DaemonUpdateDeploymentKind = z.infer<typeof daemonUpdateDeploymentKindSchema>;
+
+export const daemonUpdateCheckSchema = z.object({
+  currentVersion: z.string().min(1),
+  latestVersion: z.string().min(1).nullable(),
+  hasUpdate: z.boolean(),
+  releaseUrl: z.string().url(),
+  releaseNotesUrl: z.string().url().nullable(),
+  publishedAt: z.string().nullable(),
+  deploymentKind: daemonUpdateDeploymentKindSchema,
+  checkedAt: z.string(),
+  error: z.string().nullable(),
+});
+export type DaemonUpdateCheck = z.infer<typeof daemonUpdateCheckSchema>;

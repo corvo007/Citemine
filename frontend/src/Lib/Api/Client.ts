@@ -11,6 +11,7 @@ import {
   daemonDiagnosticsExportSchema,
   daemonExitSchema,
   daemonLogsResponseSchema,
+  daemonUpdateCheckSchema,
   type DaemonLogLevelFilter,
   type DaemonLogSource,
 } from "@/Types/Daemon";
@@ -130,6 +131,11 @@ export const api = {
   /** Version, commit hash, build metadata, core dependency versions, and local paths. */
   getDaemonAbout: async (signal?: AbortSignal) =>
     daemonAboutSchema.parse(await apiFetch<unknown>("/api/daemon/about", { signal })),
+  /** Read-only check against GitHub Releases for a newer version (never downloads or installs). */
+  checkDaemonUpdate: async (force = false, signal?: AbortSignal) =>
+    daemonUpdateCheckSchema.parse(
+      await apiFetch<unknown>(`/api/daemon/update-check${force ? "?force=true" : ""}`, { signal }),
+    ),
   /** How the previous backend process ended when it did not exit cleanly (recorded by its supervisor), or null. */
   lastDaemonExit: async () => daemonExitSchema.nullable().parse(await apiFetch<unknown>("/api/daemon/last-exit")),
   dismissDaemonExit: () =>

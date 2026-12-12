@@ -45,7 +45,7 @@ const UA_BY_DOMAIN: ReadonlyArray<readonly [RegExp, string]> = [[/(^|\.)mdpi(-re
 
 function defaultPoliteUserAgent(): string {
   return _contactEmail.length > 0
-    ? `citemine/1.0 (+https://github.com/corvo007/citemine; mailto:${_contactEmail})`
+    ? `citemine/1.0 (+https://github.com/corvo007/Citemine; mailto:${_contactEmail})`
     : "citemine/1.0";
 }
 
