@@ -193,7 +193,9 @@ CiteMine 现行的遥测实现演进自 2026-11-29 的「只去凭证、内容�
 
 ## 6. 开放问题
 
-1. **`docext` Windows 宽字符路径与 manifest 核对**：`corvo007/docext` 独立仓库中 MuPDF 与 ORT 打开路径是否全面采用 `wchar_t`（`_wfopen`），以及桌面/SEA 安装包 manifest 是否已声明 `<activeCodePage>UTF-8</activeCodePage>` 与 `longPathAware`，需另行核查源码与 Windows 实机路径。
+1. **`docext` Windows 宽字符路径与 manifest 核对（2026-12-11 已完成源码核查并补齐 SEA manifest）**：
+   - 逐文件核查独立仓库 `corvo007/docext`（`v0.5.3`）全部 6 处 Windows 路径入口：`ort_runtime.cpp`（`SetDllDirectoryW` + `LoadLibraryW`、`Ort::Session` 宽字符构造）、`mupdf_context.cpp`（MuPDF 1.27.0 内部 `fz_fopen_utf8` → `_wfopen`）、`image_ops.cpp`（`std::filesystem::u8path` + `_wfopen` + `MoveFileExW`）、`crash_reporting.cpp`（`sentry_options_set_database_pathw` / `handler_pathw`）已 100% 宽字符化，无需修改 `corvo007/docext`。
+   - 因 Windows 忽略 DLL 自身 manifest，仅对宿主 `.exe` 生效，且 Node 22 原生 `node.exe` 未声明 `longPathAware` / `activeCodePage`，已在主仓新增 `scripts/citemine.win.manifest` 与 `scripts/win-manifest.mjs` 并接入 `scripts/build-sea.mjs`：Windows SEA 构建在 `postject` 注入前通过 Windows SDK `mt.exe` 合并 `<longPathAware>true</longPathAware>` 与 `<activeCodePage>UTF-8</activeCodePage>`，并在 `postject` 之后回读验证。已于 2026-12-11 在阿里云 Windows Server 2022 中文版（CP936）实机验收通过：`CI=1` 下自动从 `Windows Kits\10\bin\10.0.22621.0\x64\mt.exe` 发现工具并合并 manifest，`postject` 注入 `NODE_SEA_BLOB` 后回读 RT_MANIFEST 完整保留原 `trustInfo`/`supportedOS` 与两项新声明；`scripts/smoke.mjs` 3/3 通过，319 字符多级中文长路径 `CITEMINE_DATA_DIR` 下 `citemine.exe serve --daemon --json` 成功启动建库。
 2. **非枚举 `subfield` 的实际基数收敛度**：在用户自配的多样化模型下，自由词 `subfield` 上线后可能出现同义变体或长尾词，需上线收集首批 Mixpanel 数据后观察唯一值数量，决定是否在看板层做别名映射或后续收敛策略。
 
 ## 7. 来源

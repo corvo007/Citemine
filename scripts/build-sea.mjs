@@ -37,6 +37,7 @@ import { stageFrontend } from "./stage-frontend.mjs";
 import { shipsPackageFile, shipsResource } from "./resource-filter.mjs";
 import { buildMetadataDefines } from "./build-meta.mjs";
 import { sourceMapsWanted, uploadSourceMaps } from "./sourcemaps.mjs";
+import { applyWindowsManifest, verifyWindowsManifest } from "./win-manifest.mjs";
 
 const buildMeta = buildMetadataDefines();
 
@@ -221,11 +222,23 @@ chmodSync(exe, 0o755);
 
 if (isMac) execSync(`codesign --remove-signature "${exe}"`, { stdio: "inherit" });
 
+let winManifestApplied = false;
+if (isWin) {
+  console.log("→ merging Windows longPathAware / UTF-8 manifest…");
+  const manifestResult = applyWindowsManifest(exe, join(root, "scripts", "citemine.win.manifest"), work);
+  winManifestApplied = manifestResult.applied;
+}
+
 const FUSE = "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2";
 let postject = `npx --yes postject "${exe}" NODE_SEA_BLOB "${join(work, "sea-prep.blob")}" --sentinel-fuse ${FUSE}`;
 if (isMac) postject += " --macho-segment-name NODE_SEA";
 console.log("→ injecting blob (postject)…");
 execSync(postject, { cwd: root, stdio: "inherit" });
+
+if (isWin && winManifestApplied) {
+  console.log("→ verifying Windows manifest survived postject…");
+  verifyWindowsManifest(exe, work);
+}
 
 if (isMac) execSync(`codesign --sign - "${exe}"`, { stdio: "inherit" });
 
