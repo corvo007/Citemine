@@ -572,7 +572,7 @@ export function StepModels({
             </>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-3">
             <Field
               label={t("onboarding.embeddingModelLabel")}
               value={embedCfg.model}
