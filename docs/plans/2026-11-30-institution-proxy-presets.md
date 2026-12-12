@@ -1,6 +1,6 @@
 # 机构代理预设：支持更多学校
 
-状态：12-06 实施完成并完成离线验证（扩展 v0.5.0）；剩余用户登录中国药科大学 WebVPN 后对 Nature / Springer / Wiley 进行真机全文获取验收。
+状态：已归档（2026-12-11）。12-06 完成扩展 v0.5.0 实施与全部离线验证（29/29 单测 + 扩展/后端双向还原比对）；作者已毕业无中国药科大学 WebVPN 账号，真机全文自动回退验收留待社区用户实测反馈。
 
 ## 为什么
 
@@ -55,7 +55,6 @@
   - `scripts/test-browser-connector.ts` 扩展与后端 1:1 双向还原比对测试通过；
   - `yarn typecheck` / `yarn lint` / `yarn test:frontend` 通过。
 
-## 下一步
+## 下一步（已归档）
 
-1. 用户在浏览器登录中国药科大学 WebVPN（`webvpn.cpu.edu.cn`）后，在扩展弹窗选择「中国药科大学」，实测 Nature / Springer / Wiley 各一篇自动回退获取并入库检索。
-2. 实测结果写回本文档，完成后并入 `completed-archive.md`。
+- 2026-12-11 归档入 `docs/plans/completed-archive.md`：作者已毕业无中国药科大学 WebVPN 账号，真机自动回退验证留待社区用户使用后反馈。

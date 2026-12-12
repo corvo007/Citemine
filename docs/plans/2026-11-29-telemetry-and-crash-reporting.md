@@ -278,7 +278,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 - （12-03 起换成 `native` 后端，守护进程三个平台都以 `--disable-wasm-trap-handler` 启动；Windows 与 Linux 复测见 `docs/plans/2026-12-03-native-crash-local-unwind.md` §4.2。下面是 crashpad 时的记录。）Windows 与 Linux 上的 crashpad：未构建未实测。Linux 上 crashpad 与 Node 的 WebAssembly trap handler 冲突（electron#56047），需要 SEA 以 `--disable-wasm-trap-handler` 启动（Node SEA 配置的 `execArgv`，要求 Node ≥ 25 / 24.x 的支持情况待查），或在 Linux 上先不启用原生崩溃上报。macOS 上实测 crashpad 后 WASM 越界仍正常抛错。
 - docext 要发 0.5.1 才带 crashpad；CircleCI 用的已发布 0.5.0 运行时没有这些导出，守护进程会记一条 warn 并跳过。
-- 法务（§6.2）在内容全收后更重要：问题原文与论文标题跨境传到 Sentry / Mixpanel / R2，PIPL / GDPR 下需要更明确的告知，发版前请用户定。
+- 法务（§6.2）在内容全收后更重要：问题原文与论文标题跨境传到 Sentry / Mixpanel / R2，PIPL / GDPR 下需要更明确的告知，发版前请用户定。（**2026-12-11 用户决定不做，已移出待办**；且 12-09 隐私收口后默认已不再上传问题原文与论文标题。）
 - 送达率（§5.3）照旧上线后看；run collector 走自有域名，Sentry / Mixpanel 仍直连。
 
 ## 9. 11-29 夜第二次修正：回答随反馈走，文案弱化

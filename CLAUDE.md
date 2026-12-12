@@ -79,30 +79,17 @@
 
 > 维护规则：做完的并入 `docs/plans/completed-archive.md` 对应模块（含「主体完成、只剩尾巴」表）；搁置的写 `docs/plans/shelved.md`，放弃的写 `docs/plans/abandoned.md`，都写原因。每条「进行中」只留文档指针、一句现状和剩余待做，数字与过程写进被引用的文档。
 
-### 待决定
+### 进行中（发版物料）
 
-- **入库门槛方案 C 与摘要入库方案 B**（含 Zotero 无 PDF 条目仅元数据入库）：见 `docs/plans/2026-10-22-post-july-review-followups.md`。
-- **订阅接入评估**（未排期）：见 `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`；12-05 核对各家条款后建议只评估 ChatGPT（SIWC 直连 Responses）与 GitHub Copilot（官方 SDK），其余订阅不接、不做 ACP 宿主。
-- **个人博客**（不纳入 `website/`）：确定首批三篇选题与中文先行后建站，见 `docs/plans/2026-11-28-personal-blog-topics.md`。
-
-### 进行中
-
-- **领域数据库**（`docs/plans/2026-07-20-domain-database-integration-design.md`、`2026-11-23-self-contained-domain-databases.md`、`docs/reports/2026-12-10-remote-phase1-and-dr-validation.md`）：Phase 0–2、3a、14 个自包含库格式化、MCP 黑盒验证、真实端到端 DR 扩展源实测与工具报错率统计，以及实测暴露的 4 项摩擦修复（`pmda` 英文审评报告索引关键词检索与 `/files/<id>.pdf` 直读、`openfda`/`RxNorm` `setId` 优先与剂型后缀/品牌大小写匹配、`eu_union` 缺失根证书严格 TLS 回退至 Impit `webpki-roots`、`jrct` HTTP 503 停服提示与 MHLW NIPH 门户精确 ID 回退）均已完成并通过实网验证；剩余按自用信号启动 3b（快搜接入）。
-- **桌面版**（`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`、`2026-12-05-local-models-first-use-download.md`、`docs/reports/2026-11-22-desktop-first-install-oobe.md`、`docs/reports/2026-12-09-cloud-cross-platform-validation.md`、`docs/reports/2026-12-10-win-gpu-gui-sentry-collector-validation.md`）：三平台打包与按需模型下载、`docext 0.5.3`、ModelScope 国内高速模型镜像（`oscar15/citemine-models`，HF → ModelScope → `hf-mirror.com`）、云端三平台及 Windows DirectML GPU / NSIS 图形安装全流程验收均已完成；剩余阶段 3 自动更新、§8.4 其余待定项及未排期的 Tauri 壳原型。
-- **开源发布**（`docs/plans/2026-11-23-open-source-release.md`、`2026-11-24-public-docs-website.md`）：已定完全开源与双仓分离方案，`docext 0.5.2` 已拆至独立公开仓库 `corvo007/docext`（`package.yml` 与 `.circleci/config.yml` 改为直接消费 npm 预编译包、不再编译 C++），`collector` 与 `video` 已拆至独立仓库，模型迁至 Hugging Face（去 Git LFS）、中英双语官网与文档站（`website/`，含样例报告与环境变量页）及公开版 `CLAUDE.public.md` 已就绪；剩余清理源码及各子目录 `CLAUDE.md` 对私有 `docs/` 的引用、密钥扫描、核对站点剩余文案细节与部署、确认公开仓库 PR/main 构建触发，以及致谢与上游署名（`docs/research/2026-12-05-credits-and-references.md` §4，含一处 CC BY-NC 许可证冲突待定）。
-- **远程部署（双机接力阶段 1）**（`docs/plans/2026-11-23-multi-device-sync-design.md`、`docs/reports/2026-12-09-cloud-cross-platform-validation.md`、`docs/reports/2026-12-10-remote-phase1-and-dr-validation.md`）：单服务器远程部署、§5 阶段 1 完整 7 项验收（含安全护栏、Host/Origin/CSRF、SSE 20 s 心跳、A/B 双连接器并发配对、远端 CLI 与 390×844 移动端响应式）及 §4.1/§4.3/§5 文档同步均已完成并归档；仅余未排期的移动端 PWA 与同步盘数据目录风险提示（阶段 2 S3 同步搁置）。
-- **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`、`2026-12-09-telemetry-schema-and-privacy-redesign.md`、`docs/reports/2026-12-08-telemetry-review.md`、`docs/reports/2026-12-09-cloud-cross-platform-validation.md`、`docs/reports/2026-12-10-win-gpu-gui-sentry-collector-validation.md`）：12-08 联合审查、12-09 隐私与事件精简、线上 R2 / Mixpanel / Sentry（含双平台 `docext.node` C++ 栈帧符号化，0 minidump）及 `citemine-collector` 线上解压 CPU 上限压测均已验证通过；剩余补配 `citemine-runs` R2 180 天删除生命周期规则、配置公开仓 CI secrets（§8.5）、观察 `subfield` 收敛度、`corvo007/docext` Windows manifest 核对、跨境告知口径，以及 §11 待定项。
-- **机构代理预设**（`docs/plans/2026-11-30-institution-proxy-presets.md`）：扩展 v0.5.0 高校预设、自定义代理还原与 SSO 登录墙检测已实施并通过离线验证；剩余登录中国药科大学 WebVPN 真机实测 Nature / Springer / Wiley 自动回退后归档。
-- **YouTube 宣传片**（`docs/plans/2026-12-05-youtube-promo-video.md`，已拆至独立私有仓 `corvo007/citemine-video` / `../citemine-video`）：81.4 秒 11 镜英文有声防眩晕版及英文字幕（`src/Promo/`、`out/promo.en.srt`）已定稿通过；剩余 YouTube 缩略图与简介、README / 官网衍生短片及中文 B 站版。
+- **开源发布与官网上线**（`docs/plans/2026-11-23-open-source-release.md`、`2026-11-24-public-docs-website.md`）：双仓方案、独立拆仓（`docext` / `collector` / `video`）、模型去 LFS 迁 HF、`website/` 与 `CLAUDE.public.md` 已就绪；剩余清理源码及子目录 `CLAUDE.md` 对私有 `docs/` 的引用、按公开/私有拆 `scripts/` 与 `package.json`、快照密钥扫描、公开仓初始提交与 CI 触发确认、`website/` 文案复核与上线部署。
+- **遥测发版配置**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §8.5）：线上 R2 / Mixpanel / Sentry 与 12-09 隐私收口均已验收；剩余补配 `citemine-runs` R2 180 天删除生命周期规则与公开仓 4 个 CI secrets。
+- **宣传片与展示物料**（`docs/plans/2026-12-05-youtube-promo-video.md`，独立私有仓 `../citemine-video`）：81.4 秒英文有声版已定稿；剩余 YouTube 缩略图与简介、README / 官网衍生短片及中文 B 站版。
+- **桌面版发版验收**（`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`）：三平台打包、按需模型下载、阶段 3 自动更新、`citemine.exe` manifest 与 NSIS 锁文件覆盖升级/卸载均已实机验收；仅余打正式双版本 tag 时的 Windows / Linux 跨版本自动升级实测。
 
 ### 持续
 
-- **社媒痛点调研**（`docs/research/2026-04-14-social-media-pain-point-research.md`）：每次功能发布前执行一轮（最近 11-25）。
-- **竞品复查**（`docs/research/2026-10-20-competitor-recheck.md`）：最近 11-25，待核对的 4 项细节见 `2026-11-25-round3-social-competitor-scan.md` §5。
-- **DR 写作质量**（`docs/plans/2026-10-24-dr-fix-tracker.md`）：每次完整 DR 运行后对照人类综述复查。
-- **全文提取质量**（`docs/reports/2026-10-23-fulltext-path-audit.md`）：按出版社与版式抽检修复。
-- **检索质量**（`docs/plans/2026-11-07-second-stage-evidence-selection.md`）：变更检索或重排后运行 `yarn test:retrieval` 配对比较；中文段落 FTS 分词待核查项记于该文档。
-- **语篇标签抽检**（`docs/plans/2026-11-14-discourse-label-usage.md`）：定期抽检新入库论文的「局限」标签。
+- **发布前调研复查**：社媒痛点调研（`docs/research/2026-04-14-social-media-pain-point-research.md`）与竞品复查（`docs/research/2026-10-20-competitor-recheck.md`、`2026-11-25-round3-social-competitor-scan.md` §5，最近 11-25）。
+- **常态质量抽检**：DR 写作（`docs/plans/2026-10-24-dr-fix-tracker.md`）、全文提取（`docs/reports/2026-10-23-fulltext-path-audit.md`）、检索回归（`docs/plans/2026-11-07-second-stage-evidence-selection.md`，`yarn test:retrieval`）、语篇标签局限抽检（`docs/plans/2026-11-14-discourse-label-usage.md`）。
 
 ### 搁置与放弃
 
