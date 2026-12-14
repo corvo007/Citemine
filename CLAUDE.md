@@ -81,6 +81,7 @@
 
 ### 进行中（发版物料）
 
+- [ ] **[仓库审查与复核](docs/reports/review-2026-12-12/README.md)** 已完成两轮审查，发版前优先修复论文入库不完整、遥测脱敏遗漏、DR 正文缺失与任务恢复异常，逐项复验。
 - **开源发布与官网上线**（`docs/plans/2026-11-23-open-source-release.md`、`2026-11-24-public-docs-website.md`）：双仓方案、独立拆仓（`docext` / `collector` / `video`）、模型去 LFS 迁 HF、`website/` 与 `CLAUDE.public.md` 已就绪；剩余清理源码及子目录 `CLAUDE.md` 对私有 `docs/` 的引用、按公开/私有拆 `scripts/` 与 `package.json`、快照密钥扫描、公开仓初始提交与 CI 触发确认、`website/` 文案复核与上线部署。
 - **遥测发版配置**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §8.5）：线上 R2 / Mixpanel / Sentry 与 12-09 隐私收口均已验收；剩余补配 `citemine-runs` R2 180 天删除生命周期规则与公开仓 4 个 CI secrets。
 - **宣传片与展示物料**（`docs/plans/2026-12-05-youtube-promo-video.md`，独立私有仓 `../citemine-video`）：81.4 秒英文有声版已定稿；剩余 YouTube 缩略图与简介、README / 官网衍生短片及中文 B 站版。
