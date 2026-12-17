@@ -1,9 +1,9 @@
 ---
 title: 接入已有工具
-description: 配置 Zotero 导入与写回、校园网浏览器连接器，以及在 Claude Code / Cursor / Codex 中使用 22 个 MCP 工具。
+description: 配置 Zotero 导入与写回、校园网浏览器连接器，以及在 Claude Code / Cursor / Codex 中使用 21 个 MCP 工具。
 ---
 
-CiteMine 直接融入您现有的文献管理与 AI 协作工具链：双向同步 Zotero 书库、复用本机机构会话获取期刊付费全文，并通过 22 个标准 MCP 工具为 Claude Code、Cursor 与 Codex 补齐本地正文表格与监管库检索能力。
+CiteMine 直接融入您现有的文献管理与 AI 协作工具链：双向同步 Zotero 书库、复用本机机构会话获取期刊付费全文，并通过 21 个标准 MCP 工具为 Claude Code、Cursor 与 Codex 补齐本地正文表格与监管库检索能力。
 
 ## Zotero 导入与写回
 
@@ -65,7 +65,7 @@ CiteMine 直接融入您现有的文献管理与 AI 协作工具链：双向同�
 
 ## 接入 Claude Code / Cursor / Codex（MCP）
 
-CiteMine 内置 **22 个标准 MCP 工具**，为外部 AI 编程与科研助手补齐本地正文表格检索、在线发现、浏览器机构全文入库，以及临床试验与监管数据库查询能力。MCP 服务与桌面端共用同一本地数据库与后台守护进程。
+CiteMine 内置 **21 个标准 MCP 工具**，为外部 AI 编程与科研助手补齐本地正文表格检索、在线发现、浏览器机构全文入库，以及临床试验与监管数据库查询能力。MCP 服务与桌面端共用同一本地数据库与后台守护进程。
 
 ### 配置示例
 
@@ -88,13 +88,13 @@ CiteMine 内置 **22 个标准 MCP 工具**，为外部 AI 编程与科研助手
 - 「核对 Vepdegestrant 在 ClinicalTrials.gov 的 3 期试验详情与 FDA 官方说明书关键信息。」
 - 「在线搜索近三年 Li₆PS₅Cl 致密化临界电流密度的论文，通过已配对浏览器扩展获取全文入库后整理对比表。」
 
-全部 22 个工具分组如下：
+全部 21 个工具分组如下：
 
 | 类别 | 工具列表 | 用途 |
 | :--- | :--- | :--- |
 | **本地库检索与阅读** | `search_library`、`read_paper`、`get_paper_details`、`get_corpus_overview`、`list_papers` | 在本地已索引的全文和表格中做段落级检索、精读指定章节或查看库概览 |
 | **论文库管理** | `list_libraries`、`create_library`、`add_to_library`、`remove_paper` | 创建论文库标签、归类或移除论文 |
-| **在线发现与入库** | `search_online`、`get_references`、`find_similar`、`ingest_papers` | 搜索外部学术源、追查参考文献/相似研究并下载解析入库 |
+| **在线发现与入库** | `search_online`、`get_references`、`ingest_papers` | 搜索外部学术源、追查参考文献与施引文献并下载解析入库 |
 | **浏览器校园网连接** | `browser_download`、`browser_download_status` | 通过已配对的浏览器扩展获取付费全文并查询入库进度 |
 | **临床、监管与专业数据库** | `search_clinical_trials`、`get_trial_details`、`get_drug_label`、`get_drug_safety`、`database_guide`、`search_database`、`get_database_record` | 查询 ClinicalTrials.gov、FDA 说明书、FAERS 不良事件及全部 17 个专业数据库 |
 

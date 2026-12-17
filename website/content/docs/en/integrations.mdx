@@ -1,9 +1,9 @@
 ---
 title: Works with your tools
-description: Set up Zotero sync and write-back, the campus browser connector for paywalled full text, and 22 MCP tools for Claude Code, Cursor, and Codex.
+description: Set up Zotero sync and write-back, the campus browser connector for paywalled full text, and 21 MCP tools for Claude Code, Cursor, and Codex.
 ---
 
-CiteMine fits directly into your existing research stack: sync and write back to Zotero, fetch paywalled full texts through your signed-in institutional browser session, and wire 22 standard MCP tools into Claude Code, Cursor, and Codex over the same local library.
+CiteMine fits directly into your existing research stack: sync and write back to Zotero, fetch paywalled full texts through your signed-in institutional browser session, and wire 21 standard MCP tools into Claude Code, Cursor, and Codex over the same local library.
 
 ## Zotero sync & write-back
 
@@ -65,7 +65,7 @@ Cloud tools stop at abstract pages behind publisher paywalls. CiteMine pairs wit
 
 ## Claude Code / Cursor / Codex (MCP)
 
-CiteMine ships **22 standard MCP tools** that equip external AI coding and research assistants with local body-text and table retrieval, online discovery, institutional browser ingestion, and clinical trial or regulatory database queries. The MCP server shares the exact same local library and daemon as the desktop app.
+CiteMine ships **21 standard MCP tools** that equip external AI coding and research assistants with local body-text and table retrieval, online discovery, institutional browser ingestion, and clinical trial or regulatory database queries. The MCP server shares the exact same local library and daemon as the desktop app.
 
 ### Configuration
 
@@ -88,13 +88,13 @@ Restart or reconnect your MCP client, then try concrete cross-paper and regulato
 - "Cross-check Phase 3 ClinicalTrials.gov details and the FDA prescribing label for vepdegestrant."
 - "Find recent papers on Li₆PS₅Cl densification and critical current density, ingest full texts via the paired browser connector, and build a cited comparison table."
 
-All 22 tools are grouped below:
+All 21 tools are grouped below:
 
 | Category | Tools | Purpose |
 | :--- | :--- | :--- |
 | **Local search & reading** | `search_library`, `read_paper`, `get_paper_details`, `get_corpus_overview`, `list_papers` | Paragraph-level semantic/keyword search, section reading, and corpus overview across your indexed library |
 | **Library management** | `list_libraries`, `create_library`, `add_to_library`, `remove_paper` | Create library tags and organize papers |
-| **Online discovery & ingestion** | `search_online`, `get_references`, `find_similar`, `ingest_papers` | Search external indices, traverse citations/similar works, and ingest full texts |
+| **Online discovery & ingestion** | `search_online`, `get_references`, `ingest_papers` | Search external indices, follow references and citing papers, and ingest full texts |
 | **Campus browser connector** | `browser_download`, `browser_download_status` | Trigger paywalled full-text ingestion through your paired browser and check job progress |
 | **Clinical, regulatory & domain databases** | `search_clinical_trials`, `get_trial_details`, `get_drug_label`, `get_drug_safety`, `database_guide`, `search_database`, `get_database_record` | Query ClinicalTrials.gov, FDA labels, openFDA FAERS, and all 17 built-in domain databases |
 
