@@ -34,7 +34,7 @@ const SYS_NETWORK_CODE =
   /^(?:ECONNREFUSED|ENOTFOUND|ECONNRESET|ECONNABORTED|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|EPIPE|UND_ERR_SOCKET|UND_ERR_CONNECT|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_GET_ISSUER_CERT_LOCALLY|CERT_HAS_EXPIRED|ERR_TLS_CERT_ALTNAME_INVALID)$/i;
 
 function collectErrorMessages(err: unknown): string {
-  if (!(err instanceof Error)) return String(err);
+  if (!(err instanceof Error)) return errorText(err);
   const parts: string[] = [];
   let current: unknown = err;
   for (let depth = 0; current instanceof Error && depth < 6; depth++, current = current.cause) {
@@ -127,6 +127,6 @@ export function classifyError(err: unknown, response?: ResponseLike): ErrorCateg
 
 /** Truncate raw error detail to a manageable length for trace attrs / DB storage. */
 export function shortErrorDetail(err: unknown, maxLen = 120): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = err instanceof Error ? err.message : errorText(err);
   return raw.length > maxLen ? `${raw.slice(0, maxLen - 1)}…` : raw;
 }
