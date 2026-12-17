@@ -1,3 +1,5 @@
+import { relabeledError } from "@/Lib/Errors/ErrorContext";
+
 /**
  * impit reports a failed connection as Rust's debug dump of it: a dozen lines that name the address
  * (errors never show it, user 12-03) and none of the codes Node's own errors carry, so the retry and
@@ -28,9 +30,5 @@ export function compactImpitError(err: unknown): unknown {
   const code = kind === "dns error" ? "ENOTFOUND" : osKind != null ? OS_KIND_CODES[osKind] : undefined;
   const detail = [kind, reason].filter((part) => part != null && part !== "").join(", ");
   if (detail === "" && code == null) return err;
-  const compact: Error = Object.assign(Object.create(Object.getPrototypeOf(err)), err);
-  compact.message = `${summary.replace(/\.$/, "")}: ${detail}${code != null ? ` (${code})` : ""}`;
-  compact.stack = err.stack;
-  compact.cause = err;
-  return compact;
+  return relabeledError(err, `${summary.replace(/\.$/, "")}: ${detail}${code != null ? ` (${code})` : ""}`);
 }
