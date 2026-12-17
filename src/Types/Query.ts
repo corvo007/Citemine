@@ -61,11 +61,14 @@ export { sseEventTypeSchema, type SseEventType } from "@/Types/Sse";
 
 export { sciQuartileSchema, paperTypeSchema, languageCodeSchema };
 
+/** CiteMine's journal quality tier, as works.source_quality stores it: 1 top, 2 high, 3 medium, 4 low. */
+export const sourceQualityTierSchema = z.number().int().min(1).max(4);
+
 export const queryFiltersSchema = z.object({
   minYear: z.number().optional().describe("Earliest publication year (e.g. 2020)"),
   maxYear: z.number().optional().describe("Latest publication year"),
   minCitationCount: z.number().optional().describe("Minimum citation count"),
-  minSourceQuality: z.number().optional().describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
+  minSourceQuality: sourceQualityTierSchema.optional().describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
   minImpactFactor: z.number().optional().describe("Minimum journal Impact Factor"),
   maxSciQuartile: sciQuartileSchema.optional().describe("Max SCI quartile (e.g. 'Q2' includes Q1+Q2)"),
   excludeWarned: z.boolean().optional().describe("Exclude journals flagged by CAS warning list"),
