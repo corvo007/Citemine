@@ -134,7 +134,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   if (kind === "quick") {
     for (const context of query.contexts) {
       if (context.rank == null) continue;
-      numbering.reservePassage(context.id, context.rank);
+      numbering.reserveOnPage(context.id, context.rank);
       if (context.fullTextAvailable === 0) {
         abstractIds.set(abstractSourceKey({ doi: context.docDoi, title: context.docTitle ?? "" }), context.id);
       }
@@ -156,12 +156,11 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   }
   for (const other of earlier) {
     for (const item of other.evidence) {
+      numbering.reserveOnPage(item.contextId, item.rank);
       if (item.kind === "record") {
-        numbering.reserveRecord(item.contextId, item.rank);
         records.push(item);
         continue;
       }
-      numbering.reservePassage(item.contextId, item.rank);
       if (kind === "quick" && item.fullTextAvailable === false) {
         abstractIds.set(abstractSourceKey({ doi: item.docDoi ?? null, title: item.docTitle ?? "" }), item.contextId);
       }
