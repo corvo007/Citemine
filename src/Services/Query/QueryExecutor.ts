@@ -449,36 +449,40 @@ export async function executeQuery(
         ctx.stopTimer("online_search");
         progress.timings = ctx.getTimings();
 
-        // Re-retrieve only newly ingested papers (avoid re-searching entire library). Online mode
-        // shows it as its own step after the online one; hybrid ran its local step before going
-        // online, so there it ends the online step instead of sending the progress back a step.
-        const newPapersStage = searchMode === "hybrid" ? "online_search" : "retrieval";
-        ctx.progress.stage(newPapersStage, "progress", {
-          code: "new_papers_search",
-          message: "Searching newly ingested papers",
-        });
-        progress.step = newPapersStage;
-        ctx.startTimer("retrieval_expanded");
-        const expandedCandidates = await localRetrieval(plan, {
-          filters: mergedFilters,
-          onDegradation: notifyDegradation,
-          scope: [target],
-          retrievalConfig: settings.retrieval,
-          signal,
-          ftsOnly,
-          allCandidates: true,
-          paperIds: onlineResult.ingested.length > 0 ? onlineResult.ingested : undefined,
-        });
-        ctx.stopTimer("retrieval_expanded");
-        progress.timings = ctx.getTimings();
-        // Hybrid: merge initial local candidates with online retrieval (dedup by viewId)
-        if (searchMode === "hybrid" && localCandidates.length > 0) {
-          const seenIds = new Set(expandedCandidates.map((c) => c.viewId));
-          for (const c of localCandidates) {
-            if (!seenIds.has(c.viewId)) expandedCandidates.push(c);
+        // Search the passages of only the papers this online search brought in (ingested, or already
+        // stored and reused). With none, nothing is searched again: an online search lists its
+        // candidates' abstracts, a hybrid one also its local passages, never the target library's other
+        // papers. Online mode shows it as its own step after the online one; hybrid ran its local step
+        // before going online, so there it ends the online step instead of sending the progress back.
+        if (onlineResult.ingested.length > 0) {
+          const newPapersStage = searchMode === "hybrid" ? "online_search" : "retrieval";
+          ctx.progress.stage(newPapersStage, "progress", {
+            code: "new_papers_search",
+            message: "Searching newly ingested papers",
+          });
+          progress.step = newPapersStage;
+          ctx.startTimer("retrieval_expanded");
+          const expandedCandidates = await localRetrieval(plan, {
+            filters: mergedFilters,
+            onDegradation: notifyDegradation,
+            scope: [target],
+            retrievalConfig: settings.retrieval,
+            signal,
+            ftsOnly,
+            allCandidates: true,
+            paperIds: onlineResult.ingested,
+          });
+          ctx.stopTimer("retrieval_expanded");
+          progress.timings = ctx.getTimings();
+          // Hybrid: merge initial local candidates with online retrieval (dedup by viewId)
+          if (searchMode === "hybrid" && localCandidates.length > 0) {
+            const seenIds = new Set(expandedCandidates.map((c) => c.viewId));
+            for (const c of localCandidates) {
+              if (!seenIds.has(c.viewId)) expandedCandidates.push(c);
+            }
           }
+          localCandidates = expandedCandidates;
         }
-        localCandidates = expandedCandidates;
       }
 
       // Cited papers are searched wherever they are stored and whatever the filters: the user named them.
