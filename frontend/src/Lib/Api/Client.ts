@@ -342,22 +342,31 @@ export const api = {
     discourseSpansResponseSchema.parse(
       await apiFetch<unknown>(`/api/discourse/spans/${encodeURIComponent(contextId)}`),
     ),
-  getPaper: (paperId: string, libraryId?: string) =>
+  getPaper: (paperId: string, libraryId?: string, signal?: AbortSignal) =>
     apiFetch<PaperMetadata>(
       `/api/papers/${encodeURIComponent(paperId)}${libraryId == null ? "" : `?libraryId=${encodeURIComponent(libraryId)}`}`,
+      { signal },
     ),
-  readPaper: (body: PaperReadRequest) =>
+  readPaper: (body: PaperReadRequest, signal?: AbortSignal) =>
     apiFetch<PaperReadResponse>("/api/papers/read", {
       method: "POST",
       body: JSON.stringify(body),
+      signal,
     }),
-  getPaperReferences: (paperId: string, direction: "references" | "citations", limit = 20) =>
+  getPaperReferences: (
+    paperId: string,
+    direction: "references" | "citations",
+    limit = 20,
+    signal?: AbortSignal,
+  ) =>
     apiFetch<PaperRelationResponse>(
       `/api/papers/${encodeURIComponent(paperId)}/references?direction=${direction}&limit=${encodeURIComponent(String(limit))}`,
+      { signal },
     ),
-  getSimilarPapers: (paperId: string, limit = 10) =>
+  getSimilarPapers: (paperId: string, limit = 10, signal?: AbortSignal) =>
     apiFetch<PaperRelationResponse>(
       `/api/papers/${encodeURIComponent(paperId)}/similar?limit=${encodeURIComponent(String(limit))}`,
+      { signal },
     ),
   removePaper: (paperId: string, libraryId: string) =>
     apiFetch<RemovePaperResponse>("/api/papers/remove", {
