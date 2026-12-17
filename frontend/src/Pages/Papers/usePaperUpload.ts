@@ -5,6 +5,7 @@ import {
   reducePaperUploadEvent,
   type PaperUploadState,
 } from "@/Features/Papers/Upload";
+import { isPdfFileName } from "@backend/Lib/Acquisition/StoredPdfUrl";
 import { api, ApiError } from "@/Lib/Api/Client";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import { reconnectPaperUpload, streamPaperUpload } from "@/Lib/Sse/Stream";
@@ -127,7 +128,7 @@ export function usePaperUpload({
   const start = useCallback(
     (files: File[]) => {
       clearAutoDismiss();
-      const pdfFiles = files.filter((file) => file.name.toLowerCase().endsWith(".pdf"));
+      const pdfFiles = files.filter((file) => isPdfFileName(file.name));
       if (pdfFiles.length === 0) {
         setState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noPdfSelected" } });
         return;

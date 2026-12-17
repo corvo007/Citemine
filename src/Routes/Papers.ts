@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
-import { isLocalPdfLocation } from "@/Lib/Acquisition/StoredPdfUrl";
+import { isLocalPdfLocation, isPdfFileName } from "@/Lib/Acquisition/StoredPdfUrl";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { zValidator } from "@/Lib/Server/Validator";
@@ -493,7 +493,7 @@ papersRoute.post(
     const allEntries = formData.getAll("file");
     const files: File[] = [];
     for (const entry of allEntries) {
-      if (typeof entry !== "string" && "name" in entry && entry.name.endsWith(".pdf")) {
+      if (typeof entry !== "string" && "name" in entry && isPdfFileName(entry.name)) {
         files.push(entry as File);
       }
     }

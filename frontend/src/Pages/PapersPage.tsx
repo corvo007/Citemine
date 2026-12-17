@@ -6,16 +6,14 @@ import { buildPaperListParams } from "@/Features/Papers/Params";
 import { api } from "@/Lib/Api/Client";
 import { useLibraryStore } from "@/Stores/LibraryStore";
 import type {
-  PaperChunk,
   PaperFullTextFilter,
   PaperMetadata,
-  PaperRelationResponse,
   PaperSortBy,
   PaperSortDir,
   PaperStatsResponse,
-  RelatedPaper,
 } from "@/Lib/Api/Types";
-import { PaperDetail, relationFailure, type RelationFailure } from "./Papers/Detail";
+import { PaperDetail } from "./Papers/Detail";
+import { usePaperDetail } from "./Papers/usePaperDetail";
 import { EmptyPapers, ListFailed, ListFooter, ListLoading, PaperRow, StatsStrip } from "./Papers/List";
 import { UploadPanel } from "./Papers/UploadPanel";
 import { usePaperUpload } from "./Papers/usePaperUpload";
@@ -25,7 +23,6 @@ import { LibraryPicker } from "@/Components/LibraryPicker";
 import { isDeepResearchLibrary, libraryNameMap, validTargetLibrary, writePreferredLibraryId } from "@/Lib/Libraries";
 import { LibrarySection } from "./Papers/LibrarySection";
 import { Segmented } from "./Papers/LibraryFilter";
-import { CHUNK_WINDOW } from "./Papers/Detail";
 import { IconButton, PanelHeading } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
@@ -62,20 +59,8 @@ export function PapersPage() {
   const [sortDir, setSortDir] = useState<PaperSortDir>("desc");
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<UiMessage | null>(null);
-  const [selected, setSelected] = useState<PaperMetadata | null>(null);
-  const [detailError, setDetailError] = useState<UiMessage | null>(null);
-  const [chunks, setChunks] = useState<PaperChunk[]>([]);
-  const [chunksLoading, setChunksLoading] = useState(false);
-  const [chunkStart, setChunkStart] = useState(0);
-  const [relationTab, setRelationTab] = useState<"chunks" | "references" | "citations" | "similar">("chunks");
-  const [relations, setRelations] = useState<Record<"references" | "citations" | "similar", RelatedPaper[] | null>>({
-    references: null,
-    citations: null,
-    similar: null,
-  });
-  const [relationsLoading, setRelationsLoading] = useState(false);
-  const [relationError, setRelationError] = useState<RelationFailure | null>(null);
-  const [relationAttempt, setRelationAttempt] = useState(0);
+  const detail = usePaperDetail();
+  const { selected, open: openPaper, close: closeDetail, replaceSelected, setDetailError } = detail;
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A selection is of the list on screen: another library, search or full-text filter starts it empty
   const selection = usePaperSelection(JSON.stringify([libraryFilter, q.trim(), fullText]));
@@ -134,68 +119,8 @@ export function PapersPage() {
   }, [fetchPapers, loadLibraries, loadStats]);
 
   useEffect(() => {
-    setSelected(null);
-    setChunks([]);
-    setChunkStart(0);
-  }, [libraryFilter]);
-
-  const openPaper = useCallback(
-    async (paper: PaperMetadata) => {
-      setSelected(paper);
-      setDetailError(null);
-      setChunks([]);
-      setChunkStart(0);
-      setRelationTab("chunks");
-      setRelations({ references: null, citations: null, similar: null });
-      try {
-        // Keep the list's library scope and its membership timestamp in the detail panel.
-        setSelected({ ...(await api.getPaper(paper.paperId)), libraryIds: paper.libraryIds, addedAt: paper.addedAt });
-      } catch (error) {
-        setDetailError(readError(error));
-      }
-    },
-    [],
-  );
-
-  const loadChunks = useCallback(
-    async (paper: PaperMetadata, start: number) => {
-      setChunksLoading(true);
-      setDetailError(null);
-      try {
-        const result = await api.readPaper({
-          paperId: paper.paperId,
-          startChunk: start,
-          endChunk: start + CHUNK_WINDOW - 1,
-        });
-        setChunks(result.chunks);
-      } catch (error) {
-        setDetailError(readError(error));
-      } finally {
-        setChunksLoading(false);
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    // An abstract-only paper has no body indexed: there are no passages to read.
-    if (selected == null || relationTab !== "chunks" || selected.fulltextSource === "abstract_only") return;
-    void loadChunks(selected, chunkStart);
-  }, [chunkStart, loadChunks, relationTab, selected]);
-
-  useEffect(() => {
-    if (selected == null || relationTab === "chunks" || relations[relationTab] != null) return;
-    setRelationsLoading(true);
-    setRelationError(null);
-    const request: Promise<PaperRelationResponse> =
-      relationTab === "similar"
-        ? api.getSimilarPapers(selected.paperId, 10)
-        : api.getPaperReferences(selected.paperId, relationTab, 20);
-    void request
-      .then((result) => setRelations((current) => ({ ...current, [relationTab]: result.papers })))
-      .catch((error) => setRelationError(relationFailure(error)))
-      .finally(() => setRelationsLoading(false));
-  }, [relationAttempt, relationTab, relations, selected]);
+    closeDetail();
+  }, [closeDetail, libraryFilter]);
 
   // An upload that ended with a result changed papers and counts: the page refreshes.
   const upload = usePaperUpload({ targetLibraryId, onEnded: refresh });
@@ -207,14 +132,14 @@ export function PapersPage() {
       const remaining = (selected.libraryIds ?? []).filter((id) => id !== libraryId);
       try {
         await api.removePaper(selected.paperId, libraryId);
-        if (remaining.length === 0 || libraryFilter === libraryId) setSelected(null);
-        else setSelected({ ...selected, libraryIds: remaining });
+        if (remaining.length === 0 || libraryFilter === libraryId) closeDetail();
+        else replaceSelected({ ...selected, libraryIds: remaining });
         refresh();
       } catch (error) {
         setDetailError(readError(error));
       }
     },
-    [libraryFilter, refresh, selected],
+    [closeDetail, libraryFilter, refresh, replaceSelected, selected, setDetailError],
   );
 
   const hasMore = papers.length < total;
@@ -476,21 +401,18 @@ export function PapersPage() {
       {selected != null && (
         <PaperDetail
           paper={selected}
-          chunks={chunks}
-          chunksLoading={chunksLoading}
-          chunkStart={chunkStart}
-          relationTab={relationTab}
-          relations={relations}
-          relationsLoading={relationsLoading}
-          relationError={relationError}
-          onRetryRelations={() => {
-            setRelationError(null);
-            setRelationAttempt((attempt) => attempt + 1);
-          }}
-          detailError={detailError}
-          onClose={() => setSelected(null)}
-          onChunkStart={setChunkStart}
-          onTab={setRelationTab}
+          chunks={detail.chunks}
+          chunksLoading={detail.chunksLoading}
+          chunkStart={detail.chunkStart}
+          relationTab={detail.relationTab}
+          relations={detail.relations}
+          relationsLoading={detail.relationsLoading}
+          relationError={detail.relationError}
+          onRetryRelations={detail.retryRelations}
+          detailError={detail.detailError}
+          onClose={closeDetail}
+          onChunkStart={detail.setChunkStart}
+          onTab={detail.setRelationTab}
           libraryNames={libraryNames}
           onShowLibrary={setLibraryFilter}
           onRemoveFromLibrary={(libraryId) => void removeFromLibrary(libraryId)}
