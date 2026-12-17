@@ -9,17 +9,24 @@
 #   win32-x64 · darwin-arm64 · linux-x64
 #
 # Triggers:
-#   - branch push (codex/core-frontend, packaging paths) → build + smoke, nothing published
-#   - tag v* → the same build, published as release artifacts
+#   - push to main (packaging paths) → build + smoke, nothing published
+#   - tag v* → the same build, published as one GitHub Release
 #   - workflow_dispatch → manual
 # No build ships the local models: the app downloads them on first use (resources/local-models.json).
+#
+# Publishing (tag builds only): the matrix jobs hold read-only tokens and only hand their files on as
+# artifacts. The single `release` job, which runs only when every platform built and passed its smoke
+# tests, creates the Release as a draft, uploads everything and publishes it last. A draft is not
+# returned by releases/latest, so electron-updater and /api/daemon/update-check never see a Release
+# that lacks a platform's latest*.yml. Pushing a tag whose version differs from package.json fails
+# the first step of every build (scripts/check-release-tag.mjs).
 
 name: package
 
 on:
   workflow_dispatch:
   push:
-    branches: ["codex/core-frontend"]
+    branches: ["main"]
     paths:
       - "scripts/**"
       - ".github/workflows/package.yml"
@@ -29,6 +36,11 @@ on:
       - "package.json"
       - "yarn.lock"
     tags: ["v*"]
+
+# A newer push to main replaces a running branch build; a tag build is never cancelled.
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build:
@@ -46,13 +58,17 @@ jobs:
       # 0.4.1 binaries had (LC_BUILD_VERSION minos 14.0) instead of inheriting the host's SDK floor.
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     permissions:
-      contents: write # create/upload GitHub Release assets on tag builds
+      contents: read
     steps:
       - uses: actions/checkout@v6
 
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+
+      - name: Check the tag names this version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/check-release-tag.mjs "$GITHUB_REF_NAME"
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -61,13 +77,15 @@ jobs:
       # (postject), staged beside resources + node_modules. macOS code-signing is in
       # build-sea.mjs. The folder build (scripts/package.mjs) is kept in-repo for
       # local use but is no longer built or released here.
+      - name: Install frontend dependencies
+        run: yarn --cwd frontend install --frozen-lockfile
+
       - name: Build frontend
         # Tag builds upload the page's source maps to Sentry and delete them (scripts/sourcemaps.mjs).
+        # The token reaches the build only, not the dependencies' install scripts.
         env:
           SENTRY_AUTH_TOKEN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SENTRY_AUTH_TOKEN || '' }}
-        run: |
-          yarn --cwd frontend install --frozen-lockfile
-          yarn --cwd frontend build
+        run: yarn --cwd frontend build
 
       - name: Build single-exe (SEA)
         # Telemetry keys only in tag (release) builds; branch builds and forks without the secrets send nothing.
@@ -107,28 +125,108 @@ jobs:
         run: yarn test:desktop
 
       # Branch/dispatch builds stop here — smoke is the validation, nothing to ship.
-      # Tag builds publish the single-exe as a Release asset (separate storage from the
-      # Actions artifact quota; the proper distribution channel for downloads).
-      - name: Publish to GitHub Release (tags only)
+      # Tag builds hand this platform's files to the release job. Every file lands in one folder by its own
+      # name, so a file that two patterns match is still one file (a duplicate upload name is a 422 from GitHub).
+      - name: Collect release assets (tags only)
         if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          PRERELEASE_FLAG=""
-          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
-            PRERELEASE_FLAG="--prerelease"
-          fi
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "CiteMine ${GITHUB_REF_NAME}" \
-            --notes "Desktop installers (macOS, Windows, Linux) and standalone single-executable builds (CLI / MCP / server). No Node/Python required. Local PDF extraction models download on first use." \
-            ${PRERELEASE_FLAG} 2>/dev/null || true
+          mkdir release-assets
           shopt -s nullglob
-          SEA_ASSETS=(release-sea/citemine-${{ matrix.target }}.*)
-          DESKTOP_ASSETS=(release-desktop/CiteMine-* release-desktop/latest*.yml release-desktop/*.blockmap)
-          if (( ${#SEA_ASSETS[@]} > 0 )); then
-            gh release upload "${GITHUB_REF_NAME}" "${SEA_ASSETS[@]}" --clobber
+          for file in release-sea/citemine-${{ matrix.target }}.* release-desktop/CiteMine-* release-desktop/latest*.yml; do
+            if [[ -f "${file}" ]]; then
+              cp "${file}" release-assets/
+            fi
+          done
+          ls -l release-assets
+
+      - name: Upload release assets (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}
+          path: release-assets/
+          if-no-files-found: error
+          overwrite: true # "Re-run all jobs" uploads the same artifact name again
+          retention-days: 3 # long enough to re-run a failed release job the next day
+          compression-level: 0
+
+  release:
+    name: publish release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # the only job that creates or edits the Release; it runs no repository code
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release-assets
+
+      # Every platform's installer, SEA archive and update feed must be here, and each feed must name the tag's version.
+      - name: Check the assets
+        shell: bash
+        run: |
+          cd release-assets
+          ls -l
+          missing=0
+          for pattern in latest.yml latest-mac.yml latest-linux.yml 'CiteMine-*.exe' 'CiteMine-*.dmg' 'CiteMine-*.zip' \
+            'CiteMine-*.AppImage' citemine-win32-x64.zip citemine-darwin-arm64.tar.gz citemine-linux-x64.tar.gz; do
+            if ! compgen -G "${pattern}" > /dev/null; then
+              echo "::error::No asset matches ${pattern}"
+              missing=1
+            fi
+          done
+          version="${TAG#v}"
+          for feed in latest*.yml; do
+            if ! tr -d '\r' < "${feed}" | grep -Eq "^version: ['\"]?${version}['\"]?$"; then
+              echo "::error::${feed} does not name version ${version}"
+              missing=1
+            fi
+          done
+          exit "${missing}"
+
+      # A second `gh release create` on the same tag makes a second draft, so a re-run reuses the draft left by
+      # the failed one. Any other failure of the lookup stops the job.
+      - name: Create the draft release
+        shell: bash
+        run: |
+          set +e
+          state="$(gh release view "${TAG}" --json isDraft --jq .isDraft 2>&1)"
+          status=$?
+          set -e
+          if (( status == 0 )); then
+            if [[ "${state}" != "true" ]]; then
+              echo "::error::Release ${TAG} is already published"
+              exit 1
+            fi
+            echo "Reusing the existing draft of ${TAG}"
+          elif [[ "${state}" == *"release not found"* ]]; then
+            gh release create "${TAG}" --draft --verify-tag \
+              --title "CiteMine ${TAG}" \
+              --notes "Desktop installers (macOS, Windows, Linux) and standalone single-executable builds (CLI / MCP / server). No Node/Python required. Local PDF extraction models download on first use."
+          else
+            echo "${state}" >&2
+            exit "${status}"
           fi
-          if (( ${#DESKTOP_ASSETS[@]} > 0 )); then
-            gh release upload "${GITHUB_REF_NAME}" "${DESKTOP_ASSETS[@]}" --clobber
+
+      - name: Upload the assets
+        shell: bash
+        run: gh release upload "${TAG}" release-assets/* --clobber
+
+      # The release becomes visible, and latest, only here. A tag with `-` is a prerelease, as before.
+      - name: Publish the release
+        shell: bash
+        run: |
+          prerelease=false
+          if [[ "${TAG}" == *-* ]]; then
+            prerelease=true
           fi
+          gh release edit "${TAG}" --draft=false --prerelease="${prerelease}"

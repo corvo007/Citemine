@@ -31,7 +31,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
 import { shipsPackageFile, shipsResource } from "./resource-filter.mjs";
@@ -230,10 +230,13 @@ if (isWin) {
 }
 
 const FUSE = "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2";
-let postject = `npx --yes postject "${exe}" NODE_SEA_BLOB "${join(work, "sea-prep.blob")}" --sentinel-fuse ${FUSE}`;
-if (isMac) postject += " --macho-segment-name NODE_SEA";
+// postject is a devDependency (lockfile-pinned): the release environment's secrets never reach a package
+// resolved from the registry at build time.
+const postject = [join(nm, "postject", "dist", "cli.js"), exe, "NODE_SEA_BLOB", join(work, "sea-prep.blob")];
+postject.push("--sentinel-fuse", FUSE);
+if (isMac) postject.push("--macho-segment-name", "NODE_SEA");
 console.log("→ injecting blob (postject)…");
-execSync(postject, { cwd: root, stdio: "inherit" });
+execFileSync(process.execPath, postject, { cwd: root, stdio: "inherit" });
 
 if (isWin && winManifestApplied) {
   console.log("→ verifying Windows manifest survived postject…");
