@@ -1,10 +1,15 @@
+/** Whether a file name ends in .pdf in any letter case: a picked or uploaded "Paper.PDF" is a PDF. */
+export function isPdfFileName(fileName: string): boolean {
+  return fileName.toLowerCase().endsWith(".pdf");
+}
+
 /** Whether the PDF route can serve a paper stored here: a local .pdf, not a web page or nothing. */
 export function isLocalPdfLocation(fileLocation: string | null | undefined): boolean {
   return (
     fileLocation != null &&
     fileLocation.length > 0 &&
     !/^https?:\/\//i.test(fileLocation) &&
-    fileLocation.toLowerCase().endsWith(".pdf")
+    isPdfFileName(fileLocation)
   );
 }
 
