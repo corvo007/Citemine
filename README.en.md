@@ -4,7 +4,7 @@
   <h1>CiteMine</h1>
 
   <p><strong>Search into body text and tables. Trace every sentence to its source.</strong></p>
-  <p>Doses, experimental conditions, and result tables rarely appear in abstracts.<br>CiteMine is an open-source local literature search and Deep Research engine uniting your library, paywalled institutional full text, and 24 academic and domain sources — anchoring every figure to its exact passage and table header, with 22 built-in MCP tools.</p>
+  <p>Doses, experimental conditions, and result tables rarely appear in abstracts.<br>CiteMine is an open-source local literature search and Deep Research engine uniting your library, paywalled institutional full text, and 24 academic and domain sources — anchoring every figure to its exact passage and table header, with 21 built-in MCP tools.</p>
 
   <p>
     <a href="https://github.com/corvo007/Citemine/releases"><b>📥 Download Desktop</b></a> ·
@@ -19,7 +19,7 @@
     <a href="https://github.com/corvo007/Citemine/stargazers"><img src="https://img.shields.io/github/stars/corvo007/Citemine?style=for-the-badge&logo=github&color=E3B341&labelColor=181817" alt="GitHub Stars"></a>
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-5F5D57?style=for-the-badge&labelColor=181817" alt="Platform">
     <img src="https://img.shields.io/badge/Data_Sources-24-1D56D8?style=for-the-badge&labelColor=181817" alt="24 Data Sources">
-    <img src="https://img.shields.io/badge/MCP-22_Tools-1D56D8?style=for-the-badge&labelColor=181817" alt="MCP 22 Tools">
+    <img src="https://img.shields.io/badge/MCP-21_Tools-1D56D8?style=for-the-badge&labelColor=181817" alt="MCP 21 Tools">
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-2E7D32?style=for-the-badge&labelColor=181817" alt="License AGPL-3.0"></a>
   </p>
 
@@ -53,7 +53,7 @@ Quantitative outcomes, experimental parameters, and subgroup results live primar
 | **Body-text and full-table retrieval** | Search directly across Methods, Results, and complete data tables. Click any citation superscript to inspect its exact passage, page number, and table header, or switch to Evidence only to filter research gaps and limitations in one click. |
 | **Institutional full text & 24 sources** | Pair the [browser connector](./extensions/citemine-connector) to retrieve paywalled articles locally through your signed-in institutional session, and cross-check biomedical queries against ClinicalTrials.gov, EU CTIS, FDA / EMA drug labels, and FAERS records. |
 | **Publication-grade reviews & research notes** | Deep Research delivers multi-chapter reviews with mechanism and quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes — alongside every agent's stage research notes and per-section peer-review revisions, even for uncited candidates. |
-| **Uncapped BYOK & 22 MCP tools** | Pay only your own API usage with no monthly fee or run caps across hosted providers or local vLLM; 22 built-in MCP tools wire body-text, table, and regulatory retrieval directly into Claude Code, Cursor, and Codex. |
+| **Uncapped BYOK & 21 MCP tools** | Pay only your own API usage with no monthly fee or run caps across hosted providers or local vLLM; 21 built-in MCP tools wire body-text, table, and regulatory retrieval directly into Claude Code, Cursor, and Codex. |
 
 ---
 
@@ -156,7 +156,7 @@ Paper citations carry DOIs and JCR quartiles, trial records carry NCT IDs, phase
 
 - 📁 **Zotero sync & write-back**: import and incrementally sync your existing library, write newly discovered citations back, or copy and export to Word (`.docx`), RIS, and BibTeX. Each paper is stored once globally and can belong to multiple libraries.
 - 🔐 **Institutional browser connector**: pair the [Edge / Chrome extension](./extensions/citemine-connector) in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.
-- 🤖 **Claude Code / Cursor / Codex (MCP)**: **22 built-in MCP tools** equip external AI coding and research assistants with local body-text and table retrieval, institutional full-text ingestion, and clinical/regulatory database queries:
+- 🤖 **Claude Code / Cursor / Codex (MCP)**: **21 built-in MCP tools** equip external AI coding and research assistants with local body-text and table retrieval, institutional full-text ingestion, and clinical/regulatory database queries:
 
 ```json
 {
@@ -258,7 +258,7 @@ Beyond the desktop app, the same backend runs as a standalone CLI, MCP server, o
 
 ### Command line and MCP
 
-The standalone CLI package fits lab servers, headless Linux environments, or wiring all 22 MCP tools into Claude Code / Cursor:
+The standalone CLI package fits lab servers, headless Linux environments, or wiring all 21 MCP tools into Claude Code / Cursor:
 
 ```bash
 export CITEMINE_API_KEY=sk-...    # or configure later in the web UI

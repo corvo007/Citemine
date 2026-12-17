@@ -70,9 +70,9 @@ export const zh: HomeCopy = {
           "Deep Research 交付带机制与象限示意图、跨文献对照表及方法学专栏的多章综述；同时公开协调者摸底、各研究员笔记与逐条审稿修订记录，连调研阶段读过但未采纳的论文也可点击核对原文。",
       },
       {
-        heading: "自有密钥无次数上限，内置 22 个 MCP 工具",
+        heading: "自有密钥无次数上限，内置 21 个 MCP 工具",
         detail:
-          "自带 API Key 按实际调用计费，无月费与运行次数限制；自由切换 SiliconFlow、DeepSeek、Claude、OpenAI、Gemini 或本机 vLLM，并将 22 个标准 MCP 工具接入 Claude Code、Cursor 与 Codex。",
+          "自带 API Key 按实际调用计费，无月费与运行次数限制；自由切换 SiliconFlow、DeepSeek、Claude、OpenAI、Gemini 或本机 vLLM，并将 21 个标准 MCP 工具接入 Claude Code、Cursor 与 Codex。",
       },
     ],
   },
@@ -146,7 +146,7 @@ export const zh: HomeCopy = {
       },
       {
         heading: "Claude Code / Cursor / Codex（MCP）",
-        detail: "内置 22 个标准 MCP 工具，让外部 AI 助手直接调用本地正文表格检索、机构全文入库与临床监管库查询，共用同一本地书库。",
+        detail: "内置 21 个标准 MCP 工具，让外部 AI 助手直接调用本地正文表格检索、机构全文入库与临床监管库查询，共用同一本地书库。",
       },
     ],
     docsLinkLabel: "查看完整文档",
@@ -172,7 +172,7 @@ export const zh: HomeCopy = {
     desktopPlatforms: "提供 macOS Apple Silicon (.dmg)、Windows 10 / 11 x64 (.exe) 与 Linux x64 (.AppImage) 原生安装包，安装即用。",
     steps: ["下载并安装", "填入 API Key", "完成首次溯源检索"],
     cliHeading: "命令行、Docker 与 MCP",
-    cliHint: "支持独立守护进程与 Docker 容器部署，或将 22 个 MCP 工具直接接入 Claude Code、Cursor 与 Codex。",
+    cliHint: "支持独立守护进程与 Docker 容器部署，或将 21 个 MCP 工具直接接入 Claude Code、Cursor 与 Codex。",
     cliCommand: "./citemine serve --daemon",
     copyLabel: "复制命令",
     copiedLabel: "已复制",

@@ -70,9 +70,9 @@ export const en: HomeCopy = {
           "Deep Research delivers multi-chapter reviews with mechanism and quadrant diagrams, cross-study tables, and methodology Boxes — backed by every agent's stage research notes and peer-review revisions, even for papers read and left uncited.",
       },
       {
-        heading: "Uncapped BYOK and 22 standard MCP tools",
+        heading: "Uncapped BYOK and 21 standard MCP tools",
         detail:
-          "Bring your own API key with no monthly fee or run cap across SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM — and plug all 22 standard MCP tools directly into Claude Code, Cursor, and Codex.",
+          "Bring your own API key with no monthly fee or run cap across SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM — and plug all 21 standard MCP tools directly into Claude Code, Cursor, and Codex.",
       },
     ],
   },
@@ -150,7 +150,7 @@ export const en: HomeCopy = {
       {
         heading: "Claude Code / Cursor / Codex (MCP)",
         detail:
-          "22 built-in MCP tools give external AI assistants local body-text and table retrieval, institutional full-text ingestion, and clinical or regulatory database queries over the same library.",
+          "21 built-in MCP tools give external AI assistants local body-text and table retrieval, institutional full-text ingestion, and clinical or regulatory database queries over the same library.",
       },
     ],
     docsLinkLabel: "Read full documentation",
@@ -178,7 +178,7 @@ export const en: HomeCopy = {
       "Native installers for macOS Apple Silicon (.dmg), Windows 10/11 x64 (.exe), and Linux x64 (.AppImage).",
     steps: ["Install the app", "Add one API key", "Verify your first citation"],
     cliHeading: "CLI, Docker & MCP",
-    cliHint: "Run as a standalone daemon or Docker container, or plug all 22 MCP tools directly into Claude Code, Cursor, and Codex.",
+    cliHint: "Run as a standalone daemon or Docker container, or plug all 21 MCP tools directly into Claude Code, Cursor, and Codex.",
     cliCommand: "./citemine serve --daemon",
     copyLabel: "Copy command",
     copiedLabel: "Copied",

@@ -4,7 +4,7 @@
   <h1>CiteMine</h1>
 
   <p><strong>搜进正文和表格，每句话都回得到原文</strong></p>
-  <p>关键剂量、实验条件与结果表，几乎都不在摘要里。<br>CiteMine 是运行于本机的开源科研检索与 Deep Research 引擎：联合检索本地书库、机构付费全文与 24 个学术及专业数据源，将每个数字锚定到原文段落与完整表头，并自带 22 个标准 MCP 工具。</p>
+  <p>关键剂量、实验条件与结果表，几乎都不在摘要里。<br>CiteMine 是运行于本机的开源科研检索与 Deep Research 引擎：联合检索本地书库、机构付费全文与 24 个学术及专业数据源，将每个数字锚定到原文段落与完整表头，并自带 21 个标准 MCP 工具。</p>
 
   <p>
     <a href="https://github.com/corvo007/Citemine/releases"><b>📥 下载桌面版</b></a> ·
@@ -19,7 +19,7 @@
     <a href="https://github.com/corvo007/Citemine/stargazers"><img src="https://img.shields.io/github/stars/corvo007/Citemine?style=for-the-badge&logo=github&color=E3B341&labelColor=181817" alt="GitHub Stars"></a>
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-5F5D57?style=for-the-badge&labelColor=181817" alt="Platform">
     <img src="https://img.shields.io/badge/Data_Sources-24-1D56D8?style=for-the-badge&labelColor=181817" alt="24 Data Sources">
-    <img src="https://img.shields.io/badge/MCP-22_Tools-1D56D8?style=for-the-badge&labelColor=181817" alt="MCP 22 Tools">
+    <img src="https://img.shields.io/badge/MCP-21_Tools-1D56D8?style=for-the-badge&labelColor=181817" alt="MCP 21 Tools">
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-2E7D32?style=for-the-badge&labelColor=181817" alt="License AGPL-3.0"></a>
   </p>
 
@@ -53,7 +53,7 @@
 | **正文段落与完整表格直检** | 直接检索 Methods、Results 与数据表，点击引用上标即定位对应段落、页码与完整表头；亦可切换至「只列证据」，按研究空白与局限一键筛选原文。 |
 | **打通机构付费全文与 24 个数据源** | 配对[浏览器连接器](extensions/citemine-connector)复用本机已登录的机构会话获取期刊付费全文；面对药学与医学课题，自动关联 ClinicalTrials.gov、欧盟 CTIS、FDA / EMA 说明书与 FAERS 药物警戒记录并附官方编号。 |
 | **期刊级综述排版与完整研究笔记** | Deep Research 交付带机制与象限示意图、跨文献结构化对照表及可折叠方法学专栏的多章综述；同时公开协调者摸底、各研究员调研笔记、证据缺口评估与每章审稿修订记录，连调研阶段读过但未采纳的段落也可回溯原文。 |
-| **自有密钥无次数上限，内置 22 个 MCP 工具** | 采用自有密钥（BYOK）按实际 API 消耗计费，无月费与次数上限；内置 22 个标准 MCP 工具，让 Claude Code、Cursor、Codex 直接调用本地正文表格与临床监管库检索。 |
+| **自有密钥无次数上限，内置 21 个 MCP 工具** | 采用自有密钥（BYOK）按实际 API 消耗计费，无月费与次数上限；内置 21 个标准 MCP 工具，让 Claude Code、Cursor、Codex 直接调用本地正文表格与临床监管库检索。 |
 
 ---
 
@@ -156,7 +156,7 @@
 
 - 📁 **Zotero 导入与写回**：一键导入并增量同步现有书库，新发现的论文与综述引文可直接写回，亦可复制或导出 Word（`.docx`）、RIS 与 BibTeX。每篇论文全局仅存一份，可同时归属多个论文库。
 - 🔐 **机构订阅浏览器连接器**：在设置中配对 [Edge / Chrome 扩展](extensions/citemine-connector)，遇期刊付费墙时自动通过本机已登录的机构浏览器会话获取全文。
-- 🤖 **Claude Code / Cursor / Codex（MCP）**：内置 **22 个标准 MCP 工具**，为外部 AI 编程与科研助手补齐本地正文表格检索、机构全文入库、临床试验与药品监管查询能力：
+- 🤖 **Claude Code / Cursor / Codex（MCP）**：内置 **21 个标准 MCP 工具**，为外部 AI 编程与科研助手补齐本地正文表格检索、机构全文入库、临床试验与药品监管查询能力：
 
 ```json
 {
@@ -258,7 +258,7 @@ CiteMine 与 Zotero 互补协作：可一键导入并增量同步 Zotero 书库�
 
 ### 命令行与 MCP
 
-独立 CLI 发布包适用于实验室服务器、无图形界面的 Linux 环境，或将 22 个 MCP 工具接入 Claude Code / Cursor：
+独立 CLI 发布包适用于实验室服务器、无图形界面的 Linux 环境，或将 21 个 MCP 工具接入 Claude Code / Cursor：
 
 ```bash
 export CITEMINE_API_KEY=sk-...    # 也可于启动后在网页设置中配置
