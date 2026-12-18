@@ -11,7 +11,7 @@ import { Index, type Table } from "@lancedb/lancedb";
 import { z } from "zod";
 import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { lanceInFilter } from "@/Lib/Vector/LanceFilter";
-import { maintainWorksAtStartup } from "@/Services/Ingestion/WorkMaintenance";
+import { maintainWorksAtStartup, repairMissingVectors } from "@/Services/Ingestion/WorkMaintenance";
 import { bringSchemaUpToDate } from "@/DB/MigrationRunner";
 import { pruneFinishedCheckpoints } from "@/Services/Query/DeepResearch/RunEvidenceRepository";
 
@@ -179,6 +179,11 @@ async function ensureCrossStoreConsistency(): Promise<void> {
     await ensureIndexes(table, activeTable);
     await compactTable(table, activeTable);
     invalidateLanceTableCache(activeTable);
+  }
+  if (worksCount > 0) {
+    await repairMissingVectors().catch((err) =>
+      log.warn({ module: "DB" }, `Missing-vector consistency repair failed: ${(err as Error).message}`),
+    );
   }
 }
 

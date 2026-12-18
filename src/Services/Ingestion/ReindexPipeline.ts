@@ -2,6 +2,7 @@ import { db, sqlite, getLanceDb, invalidateLanceTableCache } from "@/DB/Client";
 import { settings } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { batchEmbedChunk, acquireIndexBuildLock, releaseIndexBuildLock } from "@/Services/Ingestion/EmbeddingWriter";
+import { fetchPendingEmbeddingsByViewIds } from "@/Services/Ingestion/IngestionRepository";
 import { Index } from "@lancedb/lancedb";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
@@ -306,23 +307,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       for (let i = 0; i < retryIds.length; i += RETRY_BATCH) {
         if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
         const ids = retryIds.slice(i, i + RETRY_BATCH);
-        const placeholders = ids.map(() => "?").join(",");
-        const retryRows = sqlite
-          .prepare<string[], BatchRow>(
-            `SELECT rv.rowid AS rowid,
-                  rv.id AS viewId, rv.object_id AS objectId, rv.work_id AS workId,
-                  w.source_mode AS sourceMode,
-                  rv.content AS text, rv.view_type AS viewType,
-                  COALESCE(rv.object_type, 'text') AS objectType,
-                  COALESCE(rv.page_num, 1) AS pageNum,
-                  COALESCE(eo.caption, '') AS caption,
-                  rv.metadata
-           FROM retrieval_views rv
-           INNER JOIN works w ON rv.work_id = w.id
-           INNER JOIN evidence_objects eo ON rv.object_id = eo.id
-           WHERE rv.id IN (${placeholders})`,
-          )
-          .all(...ids) as BatchRow[];
+        const retryRows = fetchPendingEmbeddingsByViewIds(ids);
         if (retryRows.length === 0) continue;
         try {
           await batchEmbedChunk(retryRows, tracer, signal, {
