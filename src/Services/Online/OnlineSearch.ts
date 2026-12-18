@@ -1,14 +1,16 @@
 import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
 import { searchOnly } from "@/Services/Online/CandidateSearch";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
-import { ingestSingleItem, withdrawUnembeddedWorks } from "@/Services/Ingestion/IngestionPipeline";
+import {
+  finishIngestionRun,
+  ingestSingleItem,
+  type FinishIngestionRunResult,
+} from "@/Services/Ingestion/IngestionPipeline";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
-import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
+import { startEmbedRun } from "@/Services/Ingestion/EmbedFlusher";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import { RankedQuota } from "@/Lib/Pipeline/RankedQuota";
-import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
-import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type {
   LiteraturePreference,
@@ -83,8 +85,7 @@ export async function onlineSearch(
   // ② Streaming acquire → ingest (no batch boundary)
   const embedBatchSize = getSettings().embedding.batchSize ?? 64;
   const ocrSem = new Semaphore(config.initialConcurrency);
-  const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
-  const embedDone = runEmbedFlusher(embedQueue, embedBatchSize, tracer);
+  const embedRun = startEmbedRun({ flushSize: embedBatchSize, tracer });
   const metadataFallbacks: MetadataFallback[] = [];
   let ingested: string[] = [];
   /** Every work this run tried to ingest, with its candidate: a work left without its vectors is withdrawn. */
@@ -145,7 +146,7 @@ export async function onlineSearch(
         try {
           const result = await ingestSingleItem(item, {
             ocrSem,
-            embedQueue,
+            embedRun,
             libraryId,
             signal,
             progress,
@@ -153,7 +154,13 @@ export async function onlineSearch(
             funnel,
             paperTidMap,
           });
-          if (result.status === "ingested" || result.status === "duplicate") {
+          if (result.status === "ingested") {
+            attempted.set(result.workId, paper);
+            ingested.push(result.workId);
+            fullTextOf.set(result.workId, paper);
+            trackQuota?.ingested(rank);
+          } else if (result.status === "duplicate") {
+            attempted.delete(item.input.workId);
             ingested.push(result.workId);
             fullTextOf.set(result.workId, paper);
             trackQuota?.ingested(rank);
@@ -181,18 +188,22 @@ export async function onlineSearch(
         trackQuota?.ingested(rankOf(paper));
       },
     );
-  await Promise.all([acquireTrack(ranked, quota, relevanceSignal), acquireTrack(coCited, null, signal)]);
-  quota.close();
+  let finished!: FinishIngestionRunResult;
+  try {
+    await Promise.all([acquireTrack(ranked, quota, relevanceSignal), acquireTrack(coCited, null, signal)]);
+  } finally {
+    quota.close();
+    finished = await finishIngestionRun(embedRun, attempted.keys());
+  }
 
-  embedQueue.close();
-  const embed = await embedDone;
+  const { embed, incomplete } = finished;
   const embedFailed = !embed.ok;
   // A paper written without all its vectors is withdrawn, not left searchable until the next start
   // deletes it (11-09); the run cites its abstract instead, as for any paper that failed to ingest.
-  const withdrawn = new Set(await withdrawUnembeddedWorks(attempted.keys()));
-  if (withdrawn.size > 0) {
-    ingested = ingested.filter((workId) => !withdrawn.has(workId));
-    for (const workId of withdrawn) {
+  const incompleteSet = new Set(incomplete);
+  if (incompleteSet.size > 0) {
+    ingested = ingested.filter((workId) => !incompleteSet.has(workId));
+    for (const workId of incompleteSet) {
       const paper = attempted.get(workId);
       if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper));
       progress.paper(

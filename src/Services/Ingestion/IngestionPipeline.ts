@@ -1,12 +1,11 @@
 import pMap from "p-map";
 import { cleanupFailedWork, cleanupLanceDbForWorks, type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
-import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
-import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
-import { updateAcquisitionMetadata } from "@/Services/Ingestion/IngestionRepository";
+import { startEmbedRun, type EmbedFlusherStats, type EmbedRun } from "@/Services/Ingestion/EmbedFlusher";
+import { getWorkEmbeddingStatus, updateAcquisitionMetadata } from "@/Services/Ingestion/IngestionRepository";
 import { discardStagedPdf } from "@/Services/Ingestion/ContentStore";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
-import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
+import type { Result } from "@/Lib/Result";
 import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
 import { fullTextIngestStep } from "@/Services/Ingestion/Steps/FullTextIngestStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
@@ -100,8 +99,7 @@ export async function runIngestionPipeline(
   const embedBatchSize = settings.embedding.batchSize ?? 64;
   const ocrSem = new Semaphore(concurrency);
   const downloadSem = config?.downloadConcurrency != null ? new Semaphore(config.downloadConcurrency) : null;
-  const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
-  const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
+  const embedRun = startEmbedRun({ flushSize: embedBatchSize });
 
   let lastProgressTime = Date.now();
   const stopped = () => config.signal?.aborted === true; // read afresh: a stop lands while items await
@@ -119,55 +117,62 @@ export async function runIngestionPipeline(
     }
   }, STALL_CHECK_MS);
 
-  const results = await pMap(
-    items,
-    async (item, index): Promise<PipelineResult> => {
-      arrived[index] = item;
-      if (stopped()) return { workId: item.input.workId, status: "cancelled" };
+  let results: PipelineResult[] = [];
+  let finished!: FinishIngestionRunResult;
+  try {
+    results = await pMap(
+      items,
+      async (item, index): Promise<PipelineResult> => {
+        arrived[index] = item;
+        if (stopped()) return { workId: item.input.workId, status: "cancelled" };
 
-      try {
-        const ingestResult = await runSingleItem(item, {
-          ocrSem,
-          downloadSem,
-          embedQueue,
-          libraryId: config.libraryId,
-          signal: config?.signal,
-          progress: config?.progress,
-        });
-        lastProgressTime = Date.now();
-
-        if (ingestResult.status === "duplicate") return ingestResult;
-        if (ingestResult.status === "ingested") config?.onIngested?.(ingestResult.workId);
-
-        // Track downloaded files for cleanup
-        if (item.fullText == null && ingestResult.status !== "abstract-only") {
-          downloadedFiles.push({
-            workId: item.input.workId,
-            path: item.input.pdfPath,
-            contentHash: ingestResult.contentHash,
+        try {
+          const ingestResult = await runSingleItem(item, {
+            ocrSem,
+            downloadSem,
+            embedRun,
+            libraryId: config.libraryId,
+            signal: config?.signal,
+            progress: config?.progress,
           });
+          lastProgressTime = Date.now();
+
+          if (ingestResult.status === "duplicate") return ingestResult;
+          if (ingestResult.status === "ingested") config?.onIngested?.(ingestResult.workId);
+
+          // Track downloaded files for cleanup
+          if (item.fullText == null && ingestResult.status !== "abstract-only") {
+            downloadedFiles.push({
+              workId: item.input.workId,
+              path: item.input.pdfPath,
+              contentHash: ingestResult.contentHash,
+            });
+          }
+
+          return ingestResult;
+        } catch (err) {
+          lastProgressTime = Date.now();
+          // Track downloaded files for cleanup even on failure
+          if (item.fullText == null) {
+            downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });
+          }
+          const status = stopped() ? "cancelled" : "failed";
+          return { workId: item.input.workId, status, error: (err as Error).message };
         }
+      },
+      { concurrency: 50, stopOnError: false },
+    );
+  } finally {
+    clearInterval(stallDetector);
+    // A stop ends the run here too: steps in flight were cancelled, and the vectors already queued are
+    // still written, so each paper is either complete or rolled back below with the cancelled ones.
+    finished = await finishIngestionRun(
+      embedRun,
+      results.filter((r) => r.status !== "duplicate").map((r) => r.workId),
+    );
+  }
 
-        return ingestResult;
-      } catch (err) {
-        lastProgressTime = Date.now();
-        // Track downloaded files for cleanup even on failure
-        if (item.fullText == null) {
-          downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });
-        }
-        const status = stopped() ? "cancelled" : "failed";
-        return { workId: item.input.workId, status, error: (err as Error).message };
-      }
-    },
-    { concurrency: 50, stopOnError: false },
-  );
-
-  clearInterval(stallDetector);
-  // A stop ends the run here too: steps in flight were cancelled, and the vectors already queued are
-  // still written, so each paper is either complete or rolled back below with the cancelled ones.
-  embedQueue.close();
-
-  const embed = await embedDone;
+  const { embed, incomplete } = finished;
   if (arrived.length === 0) return results;
   if (embed.ok) {
     config?.progress?.report({
@@ -189,14 +194,12 @@ export async function runIngestionPipeline(
     });
   }
 
-  // Cleanup: iterate ALL results (path-independent), not just downloadedFiles. Works already marked
-  // "ready" by earlier successful embed chunks survive; any other work written here, whatever its
-  // result (ingested, failed or cancelled after writing), is withdrawn now that the queue has drained.
+  // Cleanup: iterate ALL results (path-independent), not just downloadedFiles. Works whose vectors
+  // all landed are already "ready"; any other work written here was withdrawn (or kept for startup
+  // cleanup if vector deletion failed) by finishIngestionRun above.
   const succeeded = new Set(results.filter((r) => r.status === "ingested").map((r) => r.workId));
   const duplicates = new Set(results.filter((r) => r.status === "duplicate").map((r) => r.workId));
-  const failedSet = new Set(
-    await withdrawUnembeddedWorks(results.filter((r) => r.status !== "duplicate").map((r) => r.workId)),
-  );
+  const failedSet = new Set(incomplete);
   // Downloads that never became a work: their files go too.
   const failedDownloads = downloadedFiles.filter(
     ({ workId }) => !duplicates.has(workId) && !succeeded.has(workId) && !failedSet.has(workId),
@@ -228,27 +231,57 @@ export async function runIngestionPipeline(
   return results;
 }
 
+export interface FinishIngestionRunResult {
+  embed: Result<EmbedFlusherStats>;
+  /** Pending works whose vectors, rows and stored files were withdrawn now. */
+  withdrawn: string[];
+  /** Pending works whose vectors could not be deleted; kept for startup cleanup. */
+  keptForStartup: string[];
+  /** Every incomplete work (withdrawn + keptForStartup): callers must not treat them as ingested. */
+  incomplete: string[];
+}
+
+/**
+ * Unified ingestion run finalizer: close the embed queue, wait for the flusher to drain, and
+ * withdraw every work attempted or enqueued by this run that did not reach "ready".
+ * Shared by runIngestionPipeline, IngestPapers, and OnlineSearch.
+ */
+export async function finishIngestionRun(
+  embedRun: EmbedRun,
+  attemptedWorkIds?: Iterable<string>,
+): Promise<FinishIngestionRunResult> {
+  const embed = await embedRun.close();
+  const candidates = new Set<string>(embedRun.enqueuedWorkIds());
+  if (attemptedWorkIds != null) {
+    for (const id of attemptedWorkIds) candidates.add(id);
+  }
+  const { withdrawn, keptForStartup } = await withdrawUnembeddedWorks(candidates);
+  return { embed, withdrawn, keptForStartup, incomplete: [...withdrawn, ...keptForStartup] };
+}
+
 /**
  * After a run's vector queue has drained, a work it wrote that is still "pending" never gets the rest
  * of its vectors: withdraw it now, rows and stored files with it. Left in place it stayed searchable
  * until the next start removed it as a crash leftover, taking the evidence of runs that had cited it
- * (11-09 RLHF run, docs/plans/2026-11-09-pending-works-after-embedding-failure.md). Returns the works
- * withdrawn; when their vectors cannot be deleted they are kept for the startup cleanup.
+ * (11-09 RLHF run, docs/plans/2026-11-09-pending-works-after-embedding-failure.md). When their
+ * vectors cannot be deleted they are kept for the startup cleanup and reported in `keptForStartup`.
  */
-export async function withdrawUnembeddedWorks(workIds: Iterable<string>): Promise<string[]> {
+async function withdrawUnembeddedWorks(
+  workIds: Iterable<string>,
+): Promise<{ withdrawn: string[]; keptForStartup: string[] }> {
   const pending = [...new Set(workIds)].filter((id) => getWorkEmbeddingStatus(id) === "pending");
-  if (pending.length === 0) return [];
+  if (pending.length === 0) return { withdrawn: [], keptForStartup: [] };
   const vectors = await cleanupLanceDbForWorks(pending);
   if (!vectors.ok) {
     log.warn(
       { module: "Pipeline" },
       `Kept ${pending.length} works without all their vectors for the next start: ${vectors.error.message}`,
     );
-    return [];
+    return { withdrawn: [], keptForStartup: pending };
   }
   for (const id of pending) cleanupFailedWork(id);
   log.warn({ module: "Pipeline" }, `Withdrew ${pending.length} works whose vectors were not all written`);
-  return pending;
+  return { withdrawn: pending, keptForStartup: [] };
 }
 
 // ─── Single item processor (fulltext vs PDF+OCR branching) ───
@@ -256,7 +289,7 @@ export async function withdrawUnembeddedWorks(workIds: Iterable<string>): Promis
 interface ItemContext {
   ocrSem: Semaphore;
   downloadSem: Semaphore | null;
-  embedQueue: BoundedQueue<PendingEmbedding>;
+  embedRun: EmbedRun;
   libraryId: string;
   signal?: AbortSignal;
   progress?: ProgressReporter;
@@ -276,13 +309,13 @@ async function runSingleItem(item: PipelineItem, ctx: ItemContext): Promise<Pipe
 
 /**
  * Single-item ingestion entry point for streaming use.
- * Called by OnlineSearch via AcquisitionPipeline's onAcquired callback.
+ * Called by OnlineSearch and IngestPapers via AcquisitionPipeline's onAcquired callback.
  */
 export async function ingestSingleItem(
   item: PipelineItem,
   ctx: {
     ocrSem: Semaphore;
-    embedQueue: BoundedQueue<PendingEmbedding>;
+    embedRun: EmbedRun;
     libraryId: string;
     signal?: AbortSignal;
     progress?: ProgressReporter;
@@ -294,7 +327,7 @@ export async function ingestSingleItem(
   return runSingleItem(item, {
     ocrSem: ctx.ocrSem,
     downloadSem: null,
-    embedQueue: ctx.embedQueue,
+    embedRun: ctx.embedRun,
     libraryId: ctx.libraryId,
     signal: ctx.signal,
     progress: ctx.progress,
@@ -372,7 +405,7 @@ async function runFullTextPath(
       attrs: { pendingCount: result.output.pendingEmbeddings.length },
     });
     try {
-      await pushAllEmbeddings(ctx, result.output.pendingEmbeddings);
+      await pushAllEmbeddings(ctx, result.output.workId, result.output.pendingEmbeddings);
     } catch (err) {
       eqSpan?.setStatus("error");
       throw err;
@@ -460,7 +493,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
       attrs: { pendingCount: result.output.pendingEmbeddings.length },
     });
     try {
-      await pushAllEmbeddings(ctx, result.output.pendingEmbeddings);
+      await pushAllEmbeddings(ctx, result.output.workId, result.output.pendingEmbeddings);
     } catch (err) {
       eqSpan?.setStatus("error");
       throw err;
@@ -487,9 +520,8 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
 }
 
 /** Queue a paper's vectors; a stop that cuts the push short leaves the paper incomplete, so it fails. */
-async function pushAllEmbeddings(ctx: ItemContext, pending: PendingEmbedding[]): Promise<void> {
-  const pushed = await ctx.embedQueue.pushBatch(pending, ctx.signal);
-  if (pushed < pending.length) throw new Error(`Stopped after queueing ${pushed} of ${pending.length} vectors`);
+async function pushAllEmbeddings(ctx: ItemContext, workId: string, pending: PendingEmbedding[]): Promise<void> {
+  await ctx.embedRun.enqueue(workId, pending, ctx.signal);
 }
 
 /** Reconstruct per-phase ingestion spans from post-hoc timing data. */

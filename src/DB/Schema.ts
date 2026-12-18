@@ -40,7 +40,7 @@ export const works = sqliteTable(
     contentHash: text("content_hash"),
     titleFingerprint: text("title_fingerprint"), // normalized title+year+author hash for cross-source dedup
     sourceMode: text("source_mode").notNull(), // 'local' | 'online' | 'zotero'
-    embeddingStatus: text("embedding_status").notNull().default("ready"), // 'pending' | 'ready' | 'failed'
+    embeddingStatus: text("embedding_status").notNull().default("ready"), // 'pending' | 'ready' | 'reextracting' | 'not_required'
     zoteroItemKey: text("zotero_item_key"), // Zotero item key for dedup + future sync
     abstract: text("abstract"),
     s2Id: text("s2_id"), // Semantic Scholar paper ID

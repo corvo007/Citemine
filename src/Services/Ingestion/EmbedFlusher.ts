@@ -1,9 +1,11 @@
-import type { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
+import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
+import { InternalError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { safeAwait, type Result } from "@/Lib/Result";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import { batchEmbedChunk } from "@/Services/Ingestion/EmbeddingWriter";
+import { markWorksEmbedded } from "@/Services/Ingestion/IngestionRepository";
 import { getSettings } from "@/Services/Settings";
 import type { PendingEmbedding } from "@/Types/Retrieval";
 
@@ -12,19 +14,99 @@ export interface EmbedFlusherStats {
   batches: number;
 }
 
+export interface StartEmbedRunOptions {
+  flushSize?: number;
+  queueCapacity?: number;
+  tracer?: Tracer;
+}
+
 /**
- * Background embed flusher — drains queue in batches, writes to LanceDB.
+ * Owns a run's embedding queue, background flusher, and per-work completion countdown.
  *
- * It runs alongside the ingestion that fills the queue and is awaited only when that ends, so its
- * failure is a value rather than a rejection: rejected mid-run, it would have no handler yet and
- * surface as an unhandled rejection.
+ * A work is marked `embedding_status = "ready"` only after every pending item registered for it has
+ * been written in a succeeded batch. Works spanning multiple concurrent batches stay `pending` (or
+ * `reextracting`) if any batch fails or if queueing is cut short; works with zero embeddable views
+ * are marked `ready` immediately on enqueue.
  */
-export function runEmbedFlusher(
-  queue: BoundedQueue<PendingEmbedding>,
-  flushSize: number,
-  tracer?: Tracer,
-): Promise<Result<EmbedFlusherStats>> {
-  return safeAwait(flushEmbeddings(queue, flushSize, tracer));
+export class EmbedRun {
+  private readonly queue: BoundedQueue<PendingEmbedding>;
+  private readonly remaining = new Map<string, number>();
+  private readonly enqueued = new Set<string>();
+  /** Resolves (never rejects) when the background flusher finishes draining or fails. */
+  readonly done: Promise<Result<EmbedFlusherStats>>;
+
+  constructor(opts: StartEmbedRunOptions = {}) {
+    const flushSize = opts.flushSize ?? getSettings().embedding.batchSize ?? 64;
+    const queueCapacity = opts.queueCapacity ?? flushSize * 3;
+    this.queue = new BoundedQueue<PendingEmbedding>(queueCapacity);
+    this.done = safeAwait(flushEmbeddings(this.queue, flushSize, (batch) => this.onBatchWritten(batch), opts.tracer));
+  }
+
+  /**
+   * Register and queue all pending embeddings for a work.
+   *
+   * The expected count is recorded BEFORE pushing to the queue so a fast flusher draining an early
+   * batch cannot decrement the count to 0 before the rest of the work is queued. If pushing is cut
+   * short (queue closed or signal aborted), `remaining` never reaches 0 and the work stays non-ready.
+   */
+  async enqueue(workId: string, pending: PendingEmbedding[], signal?: AbortSignal): Promise<void> {
+    for (const item of pending) {
+      if (item.workId !== workId) {
+        throw new InternalError(`EmbedRun.enqueue workId mismatch: expected ${workId}, got ${item.workId}`);
+      }
+    }
+    this.enqueued.add(workId);
+    if (pending.length === 0) {
+      if (!this.queue.isClosed && signal?.aborted !== true) {
+        markWorksEmbedded([workId]);
+      }
+      return;
+    }
+    if (signal?.aborted === true) {
+      throw new Error(`Stopped after queueing 0 of ${pending.length} vectors`);
+    }
+    this.remaining.set(workId, (this.remaining.get(workId) ?? 0) + pending.length);
+    const pushed = await this.queue.pushBatch(pending, signal);
+    if (pushed < pending.length) {
+      throw new Error(`Stopped after queueing ${pushed} of ${pending.length} vectors`);
+    }
+  }
+
+  /** Close the queue so no more items enter, and wait for all in-flight batches to finish. */
+  close(): Promise<Result<EmbedFlusherStats>> {
+    this.queue.close();
+    return this.done;
+  }
+
+  /** Every workId handed to `enqueue` during this run (including upgraded abstract-only ids). */
+  enqueuedWorkIds(): string[] {
+    return [...this.enqueued];
+  }
+
+  /**
+   * Decrement per-work counts for items consumed by a succeeded batch, promoting works that reach 0.
+   * Counts pending items (not written records) so views intentionally skipped by batchEmbedChunk
+   * (e.g. blank/pipe-only text or unsupported visual views) still count as handled.
+   */
+  private onBatchWritten(batch: readonly PendingEmbedding[]): void {
+    const completed: string[] = [];
+    for (const item of batch) {
+      const left = this.remaining.get(item.workId);
+      if (left == null) continue;
+      if (left <= 1) {
+        this.remaining.delete(item.workId);
+        completed.push(item.workId);
+      } else {
+        this.remaining.set(item.workId, left - 1);
+      }
+    }
+    if (completed.length > 0) markWorksEmbedded(completed);
+  }
+}
+
+/** Start a background embedding run with per-work readiness tracking. */
+export function startEmbedRun(opts?: StartEmbedRunOptions): EmbedRun {
+  return new EmbedRun(opts);
 }
 
 /**
@@ -35,6 +117,7 @@ export function runEmbedFlusher(
 async function flushEmbeddings(
   queue: BoundedQueue<PendingEmbedding>,
   flushSize: number,
+  onBatchWritten: (batch: readonly PendingEmbedding[]) => void,
   tracer?: Tracer,
 ): Promise<EmbedFlusherStats> {
   const slots = new Semaphore(getSettings().embedding.concurrency ?? 1);
@@ -57,6 +140,7 @@ async function flushEmbeddings(
     });
     const task = batchEmbedChunk(batch, tracer)
       .then(() => {
+        onBatchWritten(batch);
         flushSpan?.end();
         total += batch.length;
       })

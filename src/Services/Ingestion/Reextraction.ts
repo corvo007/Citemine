@@ -7,6 +7,12 @@ import { parsePdf } from "@/Services/Ingestion/OCR";
 import { contentPath, fromStoredLocation, getOcrCache, setOcrCache } from "@/Services/Ingestion/ContentStore";
 import { insertProjectedObjects } from "@/Services/Ingestion/IngestionWriter";
 import { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
+import {
+  markWorksEmbedded,
+  setWorkEmbeddingStatus,
+  type WorkEmbeddingStatus,
+} from "@/Services/Ingestion/IngestionRepository";
+import type { EmbedRun } from "@/Services/Ingestion/EmbedFlusher";
 import { fullTextContentHash, fullTextRegions } from "@/Services/Ingestion/Ingestion";
 import { demoteToAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import {
@@ -19,17 +25,10 @@ import { tryExtractFullText } from "@/Providers/FullText/FullTextExtractor";
 import { projectRegions } from "@/Lib/FullText/ObjectProjection";
 import { assessBodyPresence, isPaywallPreview } from "@/Lib/FullText/BodyPresence";
 import { diffExtraction, type ExtractedContent, type ExtractionDiff } from "@/Lib/FullText/ExtractionDiff";
-import type { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
 import { getSettings } from "@/Services/Settings";
-import { InternalError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { NotFoundError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
-import {
-  contentRegionSchema,
-  normalizedPaperSchema,
-  ZERO_BBOX,
-  type ContentRegion,
-  type PendingEmbedding,
-} from "@/Types/Retrieval";
+import { contentRegionSchema, normalizedPaperSchema, ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
 
 /**
  * Re-extract an indexed work with the current pipeline and replace its evidence in place: the works
@@ -49,8 +48,8 @@ export interface ReextractOptions {
   demote?: boolean;
   /** Structured full text: reuse fetches stored by an earlier run instead of fetching again. */
   cache?: FetchCacheOptions;
-  /** Hand new embeddings to a shared flusher, as the ingestion pipeline does, instead of per work. */
-  embedQueue?: BoundedQueue<PendingEmbedding>;
+  /** Hand new embeddings to a shared embed run, as the ingestion pipeline does, instead of per work. */
+  embedRun?: EmbedRun;
   /** Awaited right before a network fetch (not on cache hits); the caller uses it to space requests. */
   pace?: () => Promise<void>;
   signal?: AbortSignal;
@@ -179,16 +178,28 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
   const source = fetched?.host;
   if (opts.dryRun) return { ...base, status: "dry_run", source, diff };
 
-  // Vectors first: views replaced while their old vectors stay would be searched as stale hits.
+  // Mark "reextracting" before deleting old vectors: a crash anywhere from here until the new
+  // vectors land leaves the work in "reextracting" (not "pending"), so startup upkeep repairs its
+  // missing vectors instead of deleting the work and its PDF.
   t = Date.now();
+  const priorStatus: WorkEmbeddingStatus =
+    row.embeddingStatus === "pending" ||
+    row.embeddingStatus === "reextracting" ||
+    row.embeddingStatus === "not_required"
+      ? row.embeddingStatus
+      : "ready";
+  setWorkEmbeddingStatus(workId, "reextracting");
   const vectors = await cleanupLanceDbForWorks([workId]);
-  if (!vectors.ok) throw vectors.error;
+  if (!vectors.ok) {
+    setWorkEmbeddingStatus(workId, priorStatus);
+    throw vectors.error;
+  }
   const sourceUpdate = fetched == null ? {} : structuredSourceUpdate(workId, fetched);
   const pending = db.transaction((tx) => {
     tx.delete(retrievalViews).where(eq(retrievalViews.workId, workId)).run();
     tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, workId)).run();
     tx.update(works)
-      .set({ embeddingStatus: "pending", ...sourceUpdate })
+      .set({ embeddingStatus: "reextracting", ...sourceUpdate })
       .where(eq(works.id, workId))
       .run();
     return insertProjectedObjects(tx, workId, row.sourceMode, projected);
@@ -196,13 +207,11 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
   timings["sqlite"] = Date.now() - t;
 
   t = Date.now();
-  if (opts.embedQueue != null) {
-    const queued = await opts.embedQueue.pushBatch(pending, opts.signal);
-    if (queued < pending.length) {
-      throw new InternalError(`${workId}: embedding queue closed after ${queued}/${pending.length} views; rerun`);
-    }
+  if (opts.embedRun != null) {
+    await opts.embedRun.enqueue(workId, pending, opts.signal);
   } else {
-    await batchEmbedChunk(pending, undefined, opts.signal);
+    if (pending.length > 0) await batchEmbedChunk(pending, undefined, opts.signal);
+    markWorksEmbedded([workId]);
   }
   timings["embed"] = Date.now() - t;
 

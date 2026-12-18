@@ -1,7 +1,7 @@
 import { db } from "@/DB/Client";
-import { works, libraryWorks, retrievalViews } from "@/DB/Schema";
+import { works, libraryWorks, retrievalViews, evidenceObjects } from "@/DB/Schema";
 import { eq, and, exists, notExists, or, isNull, isNotNull, ne, sql, inArray } from "drizzle-orm";
-import type { IngestionMetadata } from "@/Types/Retrieval";
+import type { IngestionMetadata, PendingEmbedding } from "@/Types/Retrieval";
 import {
   computeTitleFingerprint,
   isMissingMetadataString,
@@ -266,4 +266,120 @@ export function deleteWorks(ids: readonly string[]): void {
         .where(inArray(works.id, ids.slice(i, i + 900)))
         .run();
   });
+}
+
+export type WorkEmbeddingStatus = "pending" | "ready" | "reextracting" | "not_required";
+
+/**
+ * Promote works to "ready" after every expected vector of those works has been written.
+ * Only transitions "pending" or "reextracting" works, leaving "not_required" untouched and
+ * silently ignoring deleted works.
+ */
+export function markWorksEmbedded(ids: readonly string[]): void {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return;
+  for (let i = 0; i < unique.length; i += 900) {
+    db.update(works)
+      .set({ embeddingStatus: "ready" })
+      .where(
+        and(inArray(works.id, unique.slice(i, i + 900)), inArray(works.embeddingStatus, ["pending", "reextracting"])),
+      )
+      .run();
+  }
+}
+
+/** Update a single work's embedding status explicitly (e.g. entering/reverting "reextracting"). */
+export function setWorkEmbeddingStatus(workId: string, status: WorkEmbeddingStatus): void {
+  db.update(works).set({ embeddingStatus: status }).where(eq(works.id, workId)).run();
+}
+
+/** Works left in "reextracting" after an interrupted re-extraction; startup repairs rather than deletes them. */
+export function listReextractingWorkIds(): string[] {
+  return db
+    .select({ id: works.id })
+    .from(works)
+    .where(eq(works.embeddingStatus, "reextracting"))
+    .all()
+    .map((row) => row.id);
+}
+
+/** Text view types that always expect vectors (visual_embedding depends on provider multimodal support & skipImages). */
+export const TEXT_EMBEDDABLE_VIEW_TYPES = ["lexical_text", "caption_text", "keywords"] as const;
+
+/** Ids of works whose vectors should be complete ("ready" or interrupted "reextracting"). */
+export function listIndexedWorkIds(): string[] {
+  return db
+    .select({ id: works.id })
+    .from(works)
+    .where(inArray(works.embeddingStatus, ["ready", "reextracting"]))
+    .all()
+    .map((row) => row.id);
+}
+
+export interface RetrievalViewRef {
+  viewId: string;
+  workId: string;
+}
+
+/**
+ * List text retrieval view ids for a batch of work ids (uses idx_rv_work_page, no temp B-tree sort).
+ * Callers batch work ids (e.g. 200 per chunk) and yield between chunks so the event loop stays responsive.
+ */
+export function listTextViewsForWorks(workIds: readonly string[]): RetrievalViewRef[] {
+  if (workIds.length === 0) return [];
+  return db
+    .select({
+      viewId: retrievalViews.id,
+      workId: retrievalViews.workId,
+    })
+    .from(retrievalViews)
+    .where(
+      and(
+        inArray(retrievalViews.workId, [...workIds]),
+        inArray(retrievalViews.viewType, [...TEXT_EMBEDDABLE_VIEW_TYPES]),
+      ),
+    )
+    .all();
+}
+
+/** Load full PendingEmbedding payloads for a list of view ids (shared by ReindexPipeline retry and startup repair). */
+export function fetchPendingEmbeddingsByViewIds(viewIds: readonly string[]): PendingEmbedding[] {
+  if (viewIds.length === 0) return [];
+  const results: PendingEmbedding[] = [];
+  for (let i = 0; i < viewIds.length; i += 900) {
+    const batch = viewIds.slice(i, i + 900);
+    const rows = db
+      .select({
+        viewId: retrievalViews.id,
+        objectId: retrievalViews.objectId,
+        workId: retrievalViews.workId,
+        sourceMode: works.sourceMode,
+        text: retrievalViews.content,
+        viewType: retrievalViews.viewType,
+        objectType: retrievalViews.objectType,
+        pageNum: retrievalViews.pageNum,
+        caption: evidenceObjects.caption,
+        metadata: retrievalViews.metadata,
+      })
+      .from(retrievalViews)
+      .innerJoin(works, eq(retrievalViews.workId, works.id))
+      .innerJoin(evidenceObjects, eq(retrievalViews.objectId, evidenceObjects.id))
+      .where(inArray(retrievalViews.id, batch))
+      .all();
+    for (const r of rows) {
+      results.push({
+        viewId: r.viewId,
+        objectId: r.objectId,
+        workId: r.workId,
+        sourceMode: r.sourceMode,
+        text: r.text,
+        viewType: r.viewType,
+        objectType: r.objectType ?? "text",
+        pageNum: r.pageNum ?? 1,
+        caption: r.caption ?? "",
+        metadata: r.metadata,
+      });
+    }
+  }
+  return results;
 }

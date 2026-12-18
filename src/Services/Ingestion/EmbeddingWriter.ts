@@ -32,8 +32,18 @@ import {
 const lanceWriteLock = new Semaphore(1);
 
 /**
+ * Whether a text view yields at least one non-empty chunk for embedding.
+ * Matches the filter in batchEmbedChunk (vLLM rejects whitespace/pipe/dash-only strings).
+ */
+export function hasEmbeddableText(text: string): boolean {
+  return text.trim().length > 0 && text.replace(/[|\s\-]/g, "").length > 0;
+}
+
+/**
  * Embed a batch of candidates and write to LanceDB.
  * Handles candidates from multiple papers (mixed workIds).
+ * Does not update works.embedding_status; callers promote a work to "ready" only after every
+ * expected view of that work has been written (EmbedRun / direct callers).
  */
 export async function batchEmbedChunk(
   embeddings: PendingEmbedding[],
@@ -63,10 +73,9 @@ export async function batchEmbedChunk(
 
   const expanded: { emb: PendingEmbedding; text: string }[] = [];
   for (const emb of textEmbeddings) {
-    if (emb.text.trim().length === 0) continue;
+    if (!hasEmbeddableText(emb.text)) continue;
     for (const text of chunkText(emb.text, maxChars)) {
-      // Strip all whitespace and pipe separators — vLLM rejects strings with no real content
-      if (text.trim().length === 0 || text.replace(/[|\s\-]/g, "").length === 0) continue;
+      if (!hasEmbeddableText(text)) continue;
       expanded.push({ emb, text });
     }
   }
@@ -248,12 +257,6 @@ export async function batchEmbedChunk(
           .run(config.model, config.dimensions);
       })();
     }
-
-    // Mark works as embedding-ready after successful LanceDB write
-    const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
-    if (embeddedWorkIds.length > 0) {
-      db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
-    }
   } finally {
     lanceWriteLock.release();
   }
@@ -359,6 +362,26 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<Result<
   } finally {
     lanceWriteLock.release();
   }
+}
+
+/**
+ * List every view id stored in a LanceDB embedding table (default: active read table).
+ * Returns null if the table does not exist. Reads only the `id` Arrow column (~100 ms for 190k rows).
+ */
+export async function listVectorIds(tableName = getReadTableName()): Promise<Set<string> | null> {
+  const lanceDb = await getLanceDb();
+  const tableNames = await lanceDb.tableNames();
+  if (!tableNames.includes(tableName)) return null;
+  const table = await lanceDb.openTable(tableName);
+  const arrow = await table.query().select(["id"]).toArrow();
+  const col = arrow.getChild("id");
+  const ids = new Set<string>();
+  if (col == null) return ids;
+  for (let i = 0; i < col.length; i++) {
+    const val: unknown = col.get(i);
+    if (typeof val === "string") ids.add(val);
+  }
+  return ids;
 }
 
 /**
