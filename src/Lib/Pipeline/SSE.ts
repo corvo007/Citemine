@@ -41,7 +41,10 @@ export function createObserverSseResponse(
   return streamSSE(c, async (stream) => {
     let writeQueue: Promise<void> = Promise.resolve();
     let disconnected = false;
-    let queuedEvents = 0;
+    // Replay written during setup is already bounded by the task's state; the queue cap guards
+    // against a stalled observer falling behind live events after setup attaches it.
+    let replaying = true;
+    let queuedLiveEvents = 0;
     const MAX_QUEUED_EVENTS = 500;
 
     // Promise that keeps the SSE stream alive until "done" or disconnect
@@ -61,16 +64,19 @@ export function createObserverSseResponse(
 
     const write: SseWriter = (event, data) => {
       if (disconnected) return Promise.resolve();
-      if (queuedEvents >= MAX_QUEUED_EVENTS) {
-        log.warn({ module: "SSE" }, "Observer backpressure limit reached, detaching");
-        disconnect();
-        return Promise.resolve();
+      const counted = !replaying;
+      if (counted) {
+        if (queuedLiveEvents >= MAX_QUEUED_EVENTS) {
+          log.warn({ module: "SSE" }, "Observer backpressure limit reached, detaching");
+          disconnect();
+          return Promise.resolve();
+        }
+        queuedLiveEvents++;
       }
-      queuedEvents++;
       writeQueue = writeQueue
         .then(() => stream.writeSSE({ event, data: JSON.stringify(data) }))
         .then(() => {
-          queuedEvents--;
+          if (counted) queuedLiveEvents--;
           // "done" event signals stream should close
           if (event === "done") releaseKeepAlive();
         })
@@ -93,6 +99,10 @@ export function createObserverSseResponse(
     try {
       // Setup: replay events + attach to live task
       await setup(write);
+      replaying = false;
+      // If the client disconnected before setup attached the observer, detach again so no dead
+      // writer remains registered until the task ends.
+      if (disconnected) onDisconnect();
       // Timed from when the replay is written: a comment right behind it is read with it and releases nothing.
       void writeQueue.then(() => {
         if (ended || disconnected) return;

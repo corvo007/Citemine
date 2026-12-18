@@ -11,7 +11,7 @@
 
 import type { SseWriter } from "./SSE";
 import { AbortError } from "./PipelineContext";
-import type { SseEventType } from "@/Types/Query";
+import { ReplayLog } from "./ReplayLog";
 import { isApiError } from "@/Lib/Errors/ApiError";
 import { errorText } from "@/Lib/Errors/ErrorContext";
 import { log, runWithLogContext } from "@/Lib/Logger";
@@ -23,18 +23,18 @@ interface RunningTask {
   completed: boolean;
   settled: Promise<void>;
   resolveSettled: () => void;
-  /** Whether recentEvents is kept (TaskOptions.buffer). */
+  /** Whether replayLog is kept (TaskOptions.buffer). */
   buffered: boolean;
-  /** Ring buffer of recent events, replayed to an observer that attaches later. */
-  recentEvents: Array<{ event: SseEventType; data: unknown }>;
+  /** Compacted log of task events, replayed to an observer that attaches later. */
+  replayLog: ReplayLog;
 }
 
 export interface TaskOptions {
   /** Attached before the task's first event: the response that starts the task. */
   observer?: SseWriter;
   /**
-   * Keep recent events for observers that attach later (the default). A query run stores what it
-   * shows as it goes and its stream route replays that, so it keeps none.
+   * Keep a compacted event log for observers that attach later (the default). A query run stores
+   * what it shows as it goes and its stream route replays that, so it keeps none.
    */
   buffer?: boolean;
   /**
@@ -45,9 +45,6 @@ export interface TaskOptions {
 }
 
 const tasks = new Map<string, RunningTask>();
-
-/** Max events kept in the in-memory ring buffer per task. */
-const MAX_BUFFER = 500;
 
 /** How long a completed task stays in registry before cleanup (5 min). */
 const COMPLETED_TTL_MS = 5 * 60 * 1000;
@@ -80,22 +77,18 @@ export function startBackgroundTask(
     settled,
     resolveSettled,
     buffered: options.buffer !== false,
-    recentEvents: [],
+    replayLog: new ReplayLog(),
   };
   tasks.set(queryId, task);
   // An executor that sends its own error event (with fields of its own) is not reported twice.
   let errorSent = false;
 
-  // Broadcast writer: pushes to all connected observers + stores in ring buffer
+  // Broadcast writer: pushes to all connected observers + compacts into replayLog
   const write: SseWriter = (event, data) => {
     if (task.completed) return;
     if (event === "error") errorSent = true;
     if (task.buffered) {
-      task.recentEvents.push({ event, data });
-      // Trim ring buffer
-      if (task.recentEvents.length > MAX_BUFFER * 2) {
-        task.recentEvents = task.recentEvents.slice(-MAX_BUFFER);
-      }
+      task.replayLog.append(event, data);
     }
     // Broadcast to all connected observers (disconnected ones silently fail)
     for (const observer of task.observers) {
@@ -163,7 +156,7 @@ export function startBackgroundTask(
 /**
  * Attach an SSE observer to a running task.
  *
- * Replays the task's recent events from the in-memory ring buffer, then attaches for live events.
+ * Replays the task's compacted event log, then attaches for live events.
  * A query run keeps no buffer (TaskOptions.buffer): its route replays the run's stored state before
  * calling this, which re-replaying a buffer would repeat (every answer_delta tagged replay:true, which
  * the frontend's REPLACE-on-replay reducer would collapse to the last fragment).
@@ -174,8 +167,8 @@ export function attachObserver(queryId: string, write: SseWriter): boolean {
   const task = tasks.get(queryId);
   if (task == null) return false;
 
-  // Replay buffered events the client missed
-  for (const evt of task.recentEvents) {
+  // Replay compacted events the client missed
+  for (const evt of task.replayLog.events()) {
     const data = typeof evt.data === "object" && evt.data != null ? { ...evt.data, replay: true } : evt.data;
     write(evt.event, data);
   }
