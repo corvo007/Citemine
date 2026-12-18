@@ -10,7 +10,7 @@
 
 !macro CITEMINE_FIND_IN_INSTDIR _RETURN
   ${if} $IsPowerShellAvailable == 0
-    nsExec::Exec /TIMEOUT=10000 `"$PowerShellPath" -NoProfile -NonInteractive -Command "$$dir = [IO.Path]::GetFullPath($$env:CITEMINE_INSTDIR).TrimEnd('\') + '\'; $$self = [int]$$env:CITEMINE_SELF_PID; $$p = @(Get-CimInstance Win32_Process | Where-Object { $$_.ProcessId -ne $$self -and $$_.ExecutablePath -and (try { [IO.Path]::GetFullPath($$_.ExecutablePath).StartsWith($$dir, [StringComparison]::OrdinalIgnoreCase) } catch { $$false }) }); if ($$p.Count -gt 0) { exit 0 } else { exit 1 }"`
+    nsExec::Exec /TIMEOUT=10000 `"$PowerShellPath" -NoProfile -NonInteractive -Command "$$dir = [IO.Path]::GetFullPath($$env:CITEMINE_INSTDIR).TrimEnd('\') + '\'; $$self = [int]$$env:CITEMINE_SELF_PID; $$p = @(Get-CimInstance Win32_Process | Where-Object { if ($$_.ProcessId -ne $$self -and $$_.ExecutablePath) { try { [IO.Path]::GetFullPath($$_.ExecutablePath).StartsWith($$dir, [StringComparison]::OrdinalIgnoreCase) } catch { $$false } } else { $$false } }); if ($$p.Count -gt 0) { exit 0 } else { exit 1 }"`
     Pop ${_RETURN}
   ${else}
     !ifdef INSTALL_MODE_PER_ALL_USERS
@@ -25,7 +25,7 @@
 
 !macro CITEMINE_STOP_IN_INSTDIR
   ${if} $IsPowerShellAvailable == 0
-    nsExec::Exec /TIMEOUT=10000 `"$PowerShellPath" -NoProfile -NonInteractive -Command "$$dir = [IO.Path]::GetFullPath($$env:CITEMINE_INSTDIR).TrimEnd('\') + '\'; $$self = [int]$$env:CITEMINE_SELF_PID; Get-CimInstance Win32_Process | Where-Object { $$_.ProcessId -ne $$self -and $$_.ExecutablePath -and (try { [IO.Path]::GetFullPath($$_.ExecutablePath).StartsWith($$dir, [StringComparison]::OrdinalIgnoreCase) } catch { $$false }) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+    nsExec::Exec /TIMEOUT=10000 `"$PowerShellPath" -NoProfile -NonInteractive -Command "$$dir = [IO.Path]::GetFullPath($$env:CITEMINE_INSTDIR).TrimEnd('\') + '\'; $$self = [int]$$env:CITEMINE_SELF_PID; Get-CimInstance Win32_Process | Where-Object { if ($$_.ProcessId -ne $$self -and $$_.ExecutablePath) { try { [IO.Path]::GetFullPath($$_.ExecutablePath).StartsWith($$dir, [StringComparison]::OrdinalIgnoreCase) } catch { $$false } } else { $$false } } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
     Pop $0
   ${else}
     !ifdef INSTALL_MODE_PER_ALL_USERS
