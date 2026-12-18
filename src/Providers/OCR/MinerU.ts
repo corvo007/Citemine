@@ -294,7 +294,7 @@ async function downloadAndExtractMarkdown(
   const files = unzipSync(zipBuffer);
 
   // Extract images
-  const pdfBase = basename(pdfPath, ".pdf");
+  const pdfBase = basename(pdfPath).replace(/\.pdf$/i, "");
   const mediaDir = join(DATA_DIR, "media", pdfBase);
   const imageMap = new Map<string, string>();
   if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });
