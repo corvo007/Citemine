@@ -187,8 +187,7 @@ ${evidencePolicy(domainSources)}
 ## Tool Reference
 ${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
 - \`remove_paper\`: Remove irrelevant paper (with audit reason)
-${TOOL_GUIDE_PARALLEL}
-${TOOL_GUIDE_ASK_USER}`;
+${TOOL_GUIDE_PARALLEL}`;
 }
 
 // ── Summary / Handoff prompts (used as preSummaryPrompt / summaryPrompt in agent loop) ──
