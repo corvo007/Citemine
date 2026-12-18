@@ -50,6 +50,7 @@ export async function generateAbstract(
   );
   let rejectionReason = "";
   for (let attempt = 0; attempt < 3; attempt++) {
+    let finishReason: string | undefined;
     const generated = await chatComplete(
       ABSTRACT_SYSTEM_PROMPT,
       buildAbstractUserPrompt(
@@ -62,7 +63,16 @@ export async function generateAbstract(
       ),
       config,
       signal,
+      undefined,
+      (reason) => {
+        finishReason = reason;
+      },
     );
+    if (finishReason === "length") {
+      rejectionReason =
+        "The previous abstract was rejected because it hit the output token limit and was truncated. Rewrite a concise, complete 200-300 word abstract.";
+      continue;
+    }
     const prose = generated.trim();
     if (!abstractProseIsComplete(prose)) {
       rejectionReason =
@@ -127,12 +137,22 @@ export async function generateAvailabilitySection(
       body,
       reviewerProblems,
     );
+    let finishReason: string | undefined;
     const generated = await chatComplete(
       AVAILABILITY_SYSTEM_PROMPT,
       rejectionReason.length > 0 ? `${prompt}\n\n${rejectionReason}` : prompt,
       config,
       signal,
+      undefined,
+      (reason) => {
+        finishReason = reason;
+      },
     );
+    if (finishReason === "length") {
+      rejectionReason =
+        "The previous output was rejected because it hit the output token limit and was truncated. Rewrite a concise, complete section.";
+      continue;
+    }
     const text = generated.trim();
     if (!sectionHasSingleExpectedH2(text, heading)) {
       rejectionReason = `The previous output was rejected: it must start with the line "## ${heading}" and contain no other H2 heading.`;

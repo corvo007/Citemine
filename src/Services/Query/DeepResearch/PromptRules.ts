@@ -15,7 +15,7 @@ export const TOOL_GUIDE_LIBRARY_READING = `
 
 export const TOOL_GUIDE_SEARCH = `
 ### Search & Ingestion
-- \`search_online\`: Search academic databases → ~30 candidates ranked by relevance + quality. Papers NOT ingested. Optional filters: \`minYear\`, \`maxYear\`, \`minCitationCount\`, \`maxSciQuartile\`, \`excludeRetracted\`, \`includePaperTypes\`, \`excludePaperTypes\`, \`languages\`
+- \`search_online\`: Search academic databases → ~30 candidates ranked by relevance + quality. Papers NOT ingested. Optional \`filters\` object keys: \`minYear\`, \`maxYear\`, \`minCitationCount\`, \`maxSciQuartile\`, \`excludeRetracted\`, \`includePaperTypes\`, \`excludePaperTypes\`, \`languages\`
 - \`ingest_papers\`: Download + OCR + embed candidates into library. Pass candidateIds from search results
 - \`get_references\`: Backward/forward citation list → candidates`;
 

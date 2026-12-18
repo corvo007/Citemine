@@ -32,9 +32,10 @@ import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
 import { limitChunksPerPaper } from "@/Lib/Evidence/EvidenceIdentity";
+import { chunkTypeFromObjectType } from "@/Lib/Evidence/EvidenceBlocks";
 import { log } from "@/Lib/Logger";
 import { dedupeQueries } from "@/Lib/Query/OnlineRankScoring";
-import type { QueryPlan } from "@/Types/Query";
+import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import { computeTitleFingerprint, normalizeMetadataString } from "@/Lib/Paper/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { discourseModel } from "@/Providers/Discourse/DiscourseModel";
@@ -75,6 +76,13 @@ const DEFAULT_SEARCH_LIBRARY_POLICY: SearchLibraryPolicy = { minTopK: 1, maxChun
 /** Under a per-paper policy, recall this many times the page before spreading it across papers. */
 const POLICY_RECALL_MULTIPLIER = 4;
 
+function canonicalFiltersKey(filters: QueryFilters): Array<[string, unknown]> {
+  return Object.entries(filters)
+    .filter(([, value]) => value !== undefined)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value]);
+}
+
 export async function executeSearchOnline(
   params: z.infer<typeof searchOnlineParamsSchema>,
   ctx: ToolContext,
@@ -85,15 +93,12 @@ export async function executeSearchOnline(
   // Query-level cache: avoid redundant external API calls for identical queries
   const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const effectiveMaxResults = params.maxResultsPerQuery ?? DR_MAX_SEARCH_RESULTS;
-  const queryHash = [
-    params.queries
-      .map((q) => q.trim().toLowerCase())
-      .sort()
-      .join("|"),
-    params.sources?.sort().join(",") ?? "",
-    JSON.stringify(mergedFilters),
-    String(effectiveMaxResults),
-  ].join("||");
+  const queryHash = JSON.stringify([
+    params.queries.map((q) => q.trim().toLowerCase()).sort(),
+    params.sources == null ? null : [...new Set(params.sources)].sort(),
+    canonicalFiltersKey(mergedFilters),
+    effectiveMaxResults,
+  ]);
   const cached = ctx.candidateCache.getCachedQuery(queryHash);
   if (cached != null) {
     log.debug({ module: "DR" }, `search_online cache hit for "${queryHash.slice(0, 80)}"`);
@@ -344,7 +349,7 @@ export async function executeSearchLibrary(
   return results;
 }
 
-export function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: ToolContext): RetrieveResult[] {
+export function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, ctx: ToolContext): RetrieveResult[] {
   const rows = readPaperChunks(params.paperIds, params.topK, params.startChunk, params.endChunk);
 
   const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
@@ -352,12 +357,14 @@ export function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, 
 
   return rows.map((r) => {
     const meta = r.workId != null ? metaMap.get(r.workId) : undefined;
+    const existing = ctx.evidenceRegistry?.get(r.objectId);
+    const score = existing?.kind === "paper_chunk" ? existing.result.score : 0;
     return {
       objectId: r.objectId,
       paperId: r.workId ?? "",
       chunkIndex: r.chunkIndex,
       content: r.content,
-      score: 1.0,
+      score,
       paperTitle: meta?.title ?? r.workTitle ?? "Untitled",
       authors: meta?.authors ?? [],
       journal: meta?.journal ?? normalizeMetadataString(r.workJournal) ?? "",
@@ -366,7 +373,7 @@ export function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, 
       pmid: meta?.pmid ?? null,
       impactFactor: meta?.impactFactor ?? null,
       quartile: meta?.quartile ?? null,
-      chunkType: "text" as const,
+      chunkType: chunkTypeFromObjectType(r.objectType),
       pageNumber: r.pageNum,
       fullTextAvailable: meta?.fullTextAvailable ?? true,
       fulltextSource: meta?.fulltextSource ?? r.fulltextSource ?? null,

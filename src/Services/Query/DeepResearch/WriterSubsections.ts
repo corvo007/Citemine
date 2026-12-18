@@ -292,6 +292,7 @@ async function writeSubsectionWithAgentLoop(
     `Subsection "${sub.title}"`,
     200,
     result.proseError,
+    result.proseResponse?.text,
   );
 
   const emit = ctx.emitDrEvent ?? ctx.write;

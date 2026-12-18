@@ -99,6 +99,8 @@ export interface AgentLoopResult {
   messages: ChatMessage[];
   terminalCall?: ToolCall;
   lastResponse?: LlmToolResponse;
+  /** Response from the `preSummaryPrompt` prose step, including any continuation-joined text when truncated. */
+  proseResponse?: LlmToolResponse;
   reason: "terminal" | "no_tools" | "max_steps" | "todo_complete";
   stats: AgentLoopStats;
   /** Present when todo-based termination occurred — Orchestrator reads completedOutputs() */

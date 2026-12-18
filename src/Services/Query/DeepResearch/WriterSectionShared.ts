@@ -178,24 +178,37 @@ export function extractMatchedUnitFromMessages(
   minChars: number,
   /** The agent loop's proseError: a prose call that failed is the reason, not a check that never ran. */
   proseError?: string,
+  /** Stitched prose returned by `AgentLoopResult.proseResponse?.text`. Authoritative when present so
+   *  continuation-joined sections are never replaced by a trailing continuation fragment from `messages`. */
+  proseText?: string,
 ): { proseText: string; handoffNote: string } {
   const rejectionReasons: string[] = [];
-  for (let i = messages.length - 1; i > firstEvidenceIdx; i--) {
-    const msg = messages[i];
-    if (msg?.role !== "assistant" || typeof msg.content !== "string" || msg.toolCalls != null) continue;
-    const validation = validator(msg.content);
+  const tryCandidate = (content: string): { proseText: string; handoffNote: string } | null => {
+    const validation = validator(content);
     if (validation.text == null) {
       if (validation.issue != null) rejectionReasons.push(validation.issue);
-      continue;
+      return null;
     }
     if (validation.text.length < minChars) {
       rejectionReasons.push(`validated prose is only ${validation.text.length} characters`);
-      continue;
+      return null;
     }
     return {
       proseText: stripHandoffFromText(validation.text),
-      handoffNote: extractHandoffFromText(msg.content),
+      handoffNote: extractHandoffFromText(content),
     };
+  };
+
+  if (proseText != null) {
+    const matched = tryCandidate(proseText);
+    if (matched != null) return matched;
+  } else if (proseError == null) {
+    for (let i = messages.length - 1; i > firstEvidenceIdx; i--) {
+      const msg = messages[i];
+      if (msg?.role !== "assistant" || typeof msg.content !== "string" || msg.toolCalls != null) continue;
+      const matched = tryCandidate(msg.content);
+      if (matched != null) return matched;
+    }
   }
   const details = [
     ...(proseError != null ? [`the last prose call failed: ${proseError}`] : []),

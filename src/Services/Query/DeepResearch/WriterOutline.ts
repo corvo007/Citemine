@@ -187,19 +187,29 @@ export async function generateOutline(
   });
   emit("dr_agent_done", { agentId: outlineCtx.agentId, stats: result.stats });
 
-  const initialText = result.lastResponse?.text ?? "";
+  const initialText = result.proseResponse?.text ?? result.lastResponse?.text ?? "";
   const firstCheck = validateOutlineText(initialText);
   if ("outline" in firstCheck) return firstCheck.outline;
 
   // One extra bounded correction turn if the loop exhausted its internal retry.
+  let retryFinishReason: string | undefined;
   const retryResp = await chatComplete(
     OUTLINE_SYSTEM_PROMPT,
     `${userMessage}\n\nPrevious outline attempt:\n${initialText.slice(0, 4000)}\n\nCorrection required:\n${firstCheck.issue}`,
     config,
     signal,
+    undefined,
+    (reason) => {
+      retryFinishReason = reason;
+    },
   );
-  const retryCheck = validateOutlineText(retryResp);
-  if ("outline" in retryCheck) return retryCheck.outline;
+  if (retryFinishReason === "length") {
+    lastFailure = "outline fallback response was truncated at the output token limit";
+    log.warn({ module: "Writer" }, "Outline fallback response truncated at output token limit; rejecting");
+  } else {
+    const retryCheck = validateOutlineText(retryResp);
+    if ("outline" in retryCheck) return retryCheck.outline;
+  }
 
   throw new Error(`Writer outline generation failed after validation retries: ${lastFailure}`);
 }
