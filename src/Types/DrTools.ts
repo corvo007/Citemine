@@ -7,7 +7,41 @@ import { searchSourceSchema, SEARCH_SOURCES_DESCRIPTION } from "@/Types/MCP";
 
 // ── Tool Parameter Schemas ──────────────────────────────────
 
-export const searchOnlineParamsSchema = z.object({
+const QUERY_FILTER_KEYS = new Set(Object.keys(queryFiltersSchema.shape));
+
+/**
+ * Models occasionally place `queryFiltersSchema` fields (e.g. `minYear`, `excludePaperTypes`) at the
+ * top level of `search_online` / `search_library` arguments instead of inside `filters`. Fold any
+ * stray top-level filter keys into `filters` (preserving explicit `filters.*` keys on overlap) so
+ * Zod does not silently strip them.
+ */
+function hoistTopLevelFilters(val: unknown): unknown {
+  if (val == null || typeof val !== "object" || Array.isArray(val)) return val;
+  const entries = Object.entries(val);
+  const hoisted: Record<string, unknown> = {};
+  let hasHoisted = false;
+  for (const [key, value] of entries) {
+    if (QUERY_FILTER_KEYS.has(key) && value !== undefined) {
+      hoisted[key] = value;
+      hasHoisted = true;
+    }
+  }
+  if (!hasHoisted) return val;
+  const rest: Record<string, unknown> = {};
+  let existingFilters: Record<string, unknown> = {};
+  for (const [key, value] of entries) {
+    if (QUERY_FILTER_KEYS.has(key)) continue;
+    if (key === "filters" && value != null && typeof value === "object" && !Array.isArray(value)) {
+      existingFilters = Object.fromEntries(Object.entries(value));
+      continue;
+    }
+    rest[key] = value;
+  }
+  rest.filters = { ...hoisted, ...existingFilters };
+  return rest;
+}
+
+const rawSearchOnlineParamsSchema = z.object({
   queries: z
     .array(z.string())
     .min(1)
@@ -19,6 +53,7 @@ export const searchOnlineParamsSchema = z.object({
   sources: z.array(searchSourceSchema).optional().describe(SEARCH_SOURCES_DESCRIPTION),
   filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
 });
+export const searchOnlineParamsSchema = z.preprocess(hoistTopLevelFilters, rawSearchOnlineParamsSchema);
 export type SearchOnlineParams = z.infer<typeof searchOnlineParamsSchema>;
 
 export const ingestPapersParamsSchema = z.object({
@@ -40,17 +75,18 @@ export const getReferencesParamsSchema = z.object({
 });
 export type GetReferencesParams = z.infer<typeof getReferencesParamsSchema>;
 
-export const searchLibraryBaseParamsSchema = z.object({
+const rawSearchLibraryBaseParamsSchema = z.object({
   query: z.string().min(1).describe("Natural language query to search the library"),
   paperIds: z.array(z.string()).optional().describe("Limit search to these specific papers"),
   topK: z.number().int().positive().optional().describe("Number of evidence chunks to return (default 5)"),
   filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
 });
+export const searchLibraryBaseParamsSchema = z.preprocess(hoistTopLevelFilters, rawSearchLibraryBaseParamsSchema);
 
 /** Sentence functions that passed the E3 DR usability gate (docs/plans/2026-11-14-discourse-label-usage.md §8.12). */
 export const drSearchSentenceFunctionSchema = z.enum(["LIMITATION", "GAP"]);
 
-export const searchLibraryParamsSchema = searchLibraryBaseParamsSchema.extend({
+const rawSearchLibraryParamsSchema = rawSearchLibraryBaseParamsSchema.extend({
   sentenceFunctions: z
     .array(drSearchSentenceFunctionSchema)
     .min(1)
@@ -59,6 +95,7 @@ export const searchLibraryParamsSchema = searchLibraryBaseParamsSchema.extend({
       "Keep only passages where the local sentence classifier labelled at least one sentence as LIMITATION (a weakness or boundary condition of that study) or GAP (an open field gap or unresolved bottleneck). Best used with LIMITATION (especially with paperIds) to inspect a study's own caveats, or with GAP to surface open bottlenecks while checking the paper's year against newer studies. Labels are classifier predictions on English full-text papers only and vary by field, so omit sentenceFunctions for broad searches or retry without it if empty.",
     ),
 });
+export const searchLibraryParamsSchema = z.preprocess(hoistTopLevelFilters, rawSearchLibraryParamsSchema);
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
 
 export const READ_PAPER_MAX_CHUNKS = 5;

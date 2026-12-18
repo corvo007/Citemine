@@ -74,7 +74,7 @@ function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown
 const TOOL_SEARCH_ONLINE: ToolSpec = {
   name: "search_online",
   description:
-    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested: review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds, so you cannot use them with get_paper_details or read_paper. Each call targets ONE search topic; multiple queries should be reformulations of the same topic (synonyms, multilingual variants), NOT independent topics. For independent topics, use batch_execute with separate search_online calls. Use optional filters to narrow results (e.g. minYear: 2022, excludePaperTypes: ['preprint']).",
+    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested: review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds, so you cannot use them with get_paper_details or read_paper. Each call targets ONE search topic; multiple queries should be reformulations of the same topic (synonyms, multilingual variants), NOT independent topics. For independent topics, use batch_execute with separate search_online calls. Use optional filters object to narrow results (e.g. filters: { minYear: 2022, excludePaperTypes: ['preprint'] }).",
   parameters: toParams(searchOnlineParamsSchema),
 };
 
@@ -93,7 +93,7 @@ const TOOL_GET_REFERENCES: ToolSpec = {
 };
 
 const SEARCH_LIBRARY_BASE_DESCRIPTION =
-  "Semantic search across ALL libraries (not just the current research library, including papers from prior queries and other libraries). Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']). Ask one question per call: passages are ranked against the whole query, so a query joining independent questions (say, a mechanism and a reported value) ranks passages that answer only one part low. Put each part in its own call and let batch_execute run them together.";
+  "Semantic search across ALL libraries (not just the current research library, including papers from prior queries and other libraries). Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters object to narrow results (e.g. filters: { excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en'] }). Ask one question per call: passages are ranked against the whole query, so a query joining independent questions (say, a mechanism and a reported value) ranks passages that answer only one part low. Put each part in its own call and let batch_execute run them together.";
 
 const TOOL_SEARCH_LIBRARY: ToolSpec = {
   name: "search_library",
