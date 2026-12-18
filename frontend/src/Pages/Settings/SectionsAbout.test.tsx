@@ -154,12 +154,33 @@ describe("AboutSection", () => {
 
     render(<AboutSection onOpenLogs={vi.fn()} onSuccess={onSuccess} onError={vi.fn()} />);
 
+    const expectedCmd = "git pull && CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build";
     expect(await screen.findByText("发现新版本 v0.2.0")).toBeInTheDocument();
-    expect(screen.getByText("git pull && docker compose up -d --build")).toBeInTheDocument();
+    expect(screen.getByText(expectedCmd)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "复制" }));
-    await waitFor(() => expect(copySpy).toHaveBeenCalledWith("git pull && docker compose up -d --build"));
+    await waitFor(() => expect(copySpy).toHaveBeenCalledWith(expectedCmd));
     expect(onSuccess).toHaveBeenCalledWith({ key: "settings.aboutUpdateDockerCmdCopied" });
+  });
+
+  it("keeps passive update check errors silent and surfaces them only after manual click", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const failedResult: DaemonUpdateCheck = {
+      ...SAMPLE_UPDATE_UP_TO_DATE,
+      latestVersion: null,
+      error: "GitHub API rate limit exceeded",
+    };
+    const checkSpy = vi.spyOn(api, "checkDaemonUpdate").mockResolvedValue(failedResult);
+
+    render(<AboutSection onOpenLogs={vi.fn()} onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    await screen.findByText("c64270a (sea)");
+    await waitFor(() => expect(checkSpy).toHaveBeenCalledWith(false, expect.any(AbortSignal)));
+    expect(screen.queryByText(/检查更新失败/)).not.toBeInTheDocument();
+    expect(warnSpy).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+    expect(await screen.findByText(/GitHub API rate limit exceeded/)).toBeInTheDocument();
   });
 
   it("shows up-to-date status and re-checks when clicking Check for updates", async () => {

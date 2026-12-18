@@ -70,7 +70,8 @@ function buildCopySummary(about: DaemonAbout, desktop: boolean): string {
   return lines.join("\n");
 }
 
-const DOCKER_UPGRADE_CMD = "git pull && docker compose up -d --build";
+const DOCKER_UPGRADE_CMD =
+  "git pull && CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build";
 
 export function AboutSection({
   onOpenLogs,
@@ -116,9 +117,7 @@ export function AboutSection({
         .then((next) => {
           if (!controller.signal.aborted && next != null) setDesktopUpdate(next);
         })
-        .catch(() => {
-          /* ignore shell bridge read error; user can retry via button */
-        });
+        .catch((err: unknown) => console.warn("Could not read desktop update state:", err));
       const unsubscribe = subscribeDesktopUpdateState((next) => {
         setDesktopUpdate(next);
         setUpdateBusyMessage(null);
@@ -132,10 +131,12 @@ export function AboutSection({
     void api
       .checkDaemonUpdate(false, controller.signal)
       .then((res) => {
-        if (!controller.signal.aborted) setDaemonUpdate(res);
+        if (controller.signal.aborted) return;
+        if (res.error != null) console.warn("Passive daemon update check failed:", res.error);
+        else setDaemonUpdate(res);
       })
-      .catch(() => {
-        /* passive startup check stays silent; manual click surfaces errors */
+      .catch((err: unknown) => {
+        if (!isAbortLike(err)) console.warn("Passive daemon update check failed:", err);
       });
     return () => {
       controller.abort();
@@ -168,8 +169,8 @@ export function AboutSection({
     setUpdateBusyMessage(null);
     try {
       const outcome = await installDesktopUpdate();
-      if (!outcome.ok && outcome.busy === true) {
-        setUpdateBusyMessage(outcome.message ?? t("settings.aboutUpdateBusy"));
+      if (!outcome.ok) {
+        setUpdateBusyMessage(outcome.message ?? (outcome.busy === true ? t("settings.aboutUpdateBusy") : null));
       }
     } catch (err) {
       onError(readError(err));
@@ -372,60 +373,63 @@ export function AboutSection({
               </Button>
             </div>
 
-            {hasDesktopUpdater && desktopUpdate != null && desktopUpdate.status !== "idle" && desktopUpdate.status !== "disabled" && (
-              <div className="mt-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-xs text-ink-2">
-                {desktopUpdate.status === "checking" && <span>{t("settings.aboutCheckingUpdate")}</span>}
-                {desktopUpdate.status === "not-available" && (
-                  <span className="text-muted">{t("settings.aboutUpdateUpToDate")}</span>
-                )}
-                {desktopUpdate.status === "downloading" && desktopUpdate.latestVersion != null && (
-                  <span>
-                    {t("settings.aboutUpdateDownloading", {
-                      version: desktopUpdate.latestVersion,
-                      percent: desktopUpdate.percent ?? 0,
-                    })}
-                  </span>
-                )}
-                {desktopUpdate.status === "available" && desktopUpdate.latestVersion != null && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-ink">
-                      {t("settings.aboutUpdateAvailable", { version: desktopUpdate.latestVersion })}
+            {hasDesktopUpdater &&
+              desktopUpdate != null &&
+              desktopUpdate.status !== "idle" &&
+              desktopUpdate.status !== "disabled" && (
+                <div className="mt-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-xs text-ink-2">
+                  {desktopUpdate.status === "checking" && <span>{t("settings.aboutCheckingUpdate")}</span>}
+                  {desktopUpdate.status === "not-available" && (
+                    <span className="text-muted">{t("settings.aboutUpdateUpToDate")}</span>
+                  )}
+                  {desktopUpdate.status === "downloading" && desktopUpdate.latestVersion != null && (
+                    <span>
+                      {t("settings.aboutUpdateDownloading", {
+                        version: desktopUpdate.latestVersion,
+                        percent: desktopUpdate.percent ?? 0,
+                      })}
                     </span>
-                    <a
-                      href={desktopUpdate.releaseUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline"
-                    >
-                      {t("settings.aboutUpdateDownloadPage")}
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                )}
-                {desktopUpdate.status === "downloaded" && desktopUpdate.latestVersion != null && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-ink">
-                      {t("settings.aboutUpdateReady", { version: desktopUpdate.latestVersion })}
+                  )}
+                  {desktopUpdate.status === "available" && desktopUpdate.latestVersion != null && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-ink">
+                        {t("settings.aboutUpdateAvailable", { version: desktopUpdate.latestVersion })}
+                      </span>
+                      <a
+                        href={desktopUpdate.releaseUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline"
+                      >
+                        {t("settings.aboutUpdateDownloadPage")}
+                        <ExternalLink size={12} />
+                      </a>
+                    </div>
+                  )}
+                  {desktopUpdate.status === "downloaded" && desktopUpdate.latestVersion != null && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-ink">
+                        {t("settings.aboutUpdateReady", { version: desktopUpdate.latestVersion })}
+                      </span>
+                      <Button
+                        variant="primary"
+                        size="xs"
+                        icon={Download}
+                        loading={installingUpdate}
+                        onClick={() => void handleInstallUpdate()}
+                      >
+                        {t("settings.aboutUpdateInstallNow")}
+                      </Button>
+                    </div>
+                  )}
+                  {desktopUpdate.status === "error" && (
+                    <span className="text-danger">
+                      {t("settings.aboutUpdateCheckFailed", { detail: desktopUpdate.message ?? "unknown" })}
                     </span>
-                    <Button
-                      variant="primary"
-                      size="xs"
-                      icon={Download}
-                      loading={installingUpdate}
-                      onClick={() => void handleInstallUpdate()}
-                    >
-                      {t("settings.aboutUpdateInstallNow")}
-                    </Button>
-                  </div>
-                )}
-                {desktopUpdate.status === "error" && (
-                  <span className="text-danger">
-                    {t("settings.aboutUpdateCheckFailed", { detail: desktopUpdate.message ?? "unknown" })}
-                  </span>
-                )}
-                {updateBusyMessage != null && <p className="mt-1.5 text-warn">{updateBusyMessage}</p>}
-              </div>
-            )}
+                  )}
+                  {updateBusyMessage != null && <p className="mt-1.5 text-warn">{updateBusyMessage}</p>}
+                </div>
+              )}
 
             {(!hasDesktopUpdater || desktopUpdate?.status === "disabled") && daemonUpdate != null && (
               <div className="mt-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-xs text-ink-2">
@@ -457,7 +461,11 @@ export function AboutSection({
                           <button
                             type="button"
                             onClick={() =>
-                              void copyValue("docker-upgrade", DOCKER_UPGRADE_CMD, "settings.aboutUpdateDockerCmdCopied")
+                              void copyValue(
+                                "docker-upgrade",
+                                DOCKER_UPGRADE_CMD,
+                                "settings.aboutUpdateDockerCmdCopied",
+                              )
                             }
                             className="shrink-0 rounded p-1 text-faint transition-colors hover:bg-surface-2 hover:text-ink"
                             aria-label={t("common.copy")}
@@ -562,18 +570,12 @@ export function AboutSection({
                     aria-label={`${t("settings.aboutCopyPath")}: ${item.label}`}
                     title={t("settings.aboutCopyPath")}
                   >
-                    {copiedKey === `path:${item.key}` ? (
-                      <Check size={12} className="text-ok" />
-                    ) : (
-                      <Copy size={12} />
-                    )}
+                    {copiedKey === `path:${item.key}` ? <Check size={12} className="text-ok" /> : <Copy size={12} />}
                     <span>{copiedKey === `path:${item.key}` ? t("search.copied") : t("common.copy")}</span>
                   </button>
                 )}
               </div>
-              <p className="mt-1 break-all font-mono text-xs leading-relaxed text-ink-2">
-                {item.value ?? "…"}
-              </p>
+              <p className="mt-1 break-all font-mono text-xs leading-relaxed text-ink-2">{item.value ?? "…"}</p>
               {item.key === "dataDir" && <DataDirControl onSuccess={onSuccess} onError={onError} />}
             </div>
           ))}
