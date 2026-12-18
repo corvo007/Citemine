@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Final DR report assembly: citations to numbered references, the reference list, and the evidence audit (Writer phase 7). Pure. */
 
+import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import { domainReference } from "@/Lib/Report/DomainReference";
 import type { DrEvidenceItem, DrEvidencePassage, DrReportReference } from "@/Types/DeepResearch";
 import { DATABASE_SOURCES } from "@/Types/Database";
@@ -48,22 +48,8 @@ export interface AssemblyResult {
 }
 
 function normalizeBibliographicText(value: string): string {
-  const decodeCodePoint = (raw: string, radix: number, fallback: string): string => {
-    const codePoint = Number.parseInt(raw, radix);
-    return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
-      ? String.fromCodePoint(codePoint)
-      : fallback;
-  };
-  return value
-    .replace(/<[^>]+>/gu, " ")
-    .replace(/&amp;/giu, "&")
-    .replace(/&quot;/giu, '"')
-    .replace(/&apos;|&#39;/giu, "'")
-    .replace(/&lt;/giu, "<")
-    .replace(/&gt;/giu, ">")
-    .replace(/&nbsp;/giu, " ")
-    .replace(/&#(\d+);/gu, (whole, code: string) => decodeCodePoint(code, 10, whole))
-    .replace(/&#x([0-9a-f]+);/giu, (whole, code: string) => decodeCodePoint(code, 16, whole))
+  return plainMetadataText(value)
+    .replace(/\u00a0/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
 }
@@ -289,9 +275,9 @@ export function assembleReport(
       return remapped.replace(/\[\d+\](?:[ \t]*\[\d+\])+/g, (cluster) => {
         const seen = new Set<string>();
         return [...cluster.matchAll(/\[(\d+)\]/g)]
-          .map((match) => match[1]!)
-          .filter((refNum) => {
-            if (seen.has(refNum)) return false;
+          .map((match) => match[1])
+          .filter((refNum): refNum is string => {
+            if (refNum == null || seen.has(refNum)) return false;
             seen.add(refNum);
             return true;
           })
@@ -406,16 +392,4 @@ export function auditEvidenceCoverage(
     citedFdaSafetySnapshots,
     citedDatabaseRecords: references.filter((reference) => reference.kind === "database_record").length,
   };
-}
-
-// ── Helpers ─────────────────────────────────────────────────
-
-export function countWords(text: string): number {
-  // CJK Unified (4E00-9FFF), CJK Ext A (3400-4DBF), Hiragana (3040-309F), Katakana (30A0-30FF), Hangul (AC00-D7AF)
-  const cjkRegex = /[一-鿿㐀-䶿぀-ゟ゠-ヿ가-힯]/g;
-  const cjkChars = text.match(cjkRegex);
-  const cjkCount = cjkChars?.length ?? 0;
-  const nonCjk = text.replace(cjkRegex, " ");
-  const wordCount = nonCjk.split(/\s+/).filter((w) => w.length > 0).length;
-  return cjkCount + wordCount;
 }

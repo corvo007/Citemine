@@ -8,7 +8,7 @@
  * near-miss id risks mis-attribution.
  */
 
-import { stripFencedCode } from "@/Lib/Report/MarkdownCode";
+import { stripFencedCode } from "./MarkdownCode";
 
 /** Canonical DR citation namespaces. `fda-` is reserved here so Phase 2 does not require another
  *  regex migration across the report pipeline. */

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * Post-processing for locally extracted ContentRegion[].
  * Pipeline (PPV3 era): empty removal → watermark → abstract merge →
@@ -71,34 +70,39 @@ function mergeAbstractRegions(regions: ContentRegion[]): ContentRegion[] {
   const result: ContentRegion[] = [];
   let i = 0;
   while (i < regions.length) {
-    if (regions[i]!.layoutLabel !== "Abstract" || regions[i]!.type !== "text") {
-      result.push(regions[i]!);
+    const start = regions[i];
+    if (start == null) {
+      i++;
+      continue;
+    }
+    if (start.layoutLabel !== "Abstract" || start.type !== "text") {
+      result.push(start);
       i++;
       continue;
     }
     let j = i + 1;
-    while (
-      j < regions.length &&
-      regions[j]!.layoutLabel === "Abstract" &&
-      regions[j]!.type === "text" &&
-      regions[j]!.pageNum === regions[i]!.pageNum
-    ) {
+    while (j < regions.length) {
+      const next = regions[j];
+      if (next == null || next.layoutLabel !== "Abstract" || next.type !== "text" || next.pageNum !== start.pageNum) {
+        break;
+      }
       j++;
     }
     if (j - i === 1) {
-      result.push(regions[i]!);
+      result.push(start);
     } else {
       const merged = regions.slice(i, j);
+      const last = merged[merged.length - 1] ?? start;
       result.push({
-        ...merged[0]!,
+        ...start,
         content: merged.map((r) => r.content).join("\n"),
         sourceLinks: merged.flatMap((r) => r.sourceLinks ?? []),
         caption: "Abstract",
         bbox: {
           x1: Math.min(...merged.map((r) => r.bbox.x1)),
-          y1: merged[0]!.bbox.y1,
+          y1: start.bbox.y1,
           x2: Math.max(...merged.map((r) => r.bbox.x2)),
-          y2: merged[merged.length - 1]!.bbox.y2,
+          y2: last.bbox.y2,
         },
         lines: merged.flatMap((r) => r.lines),
       });
@@ -182,7 +186,8 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
     !hasBox(a) || !hasBox(b) || bboxOverlapRatio(a.bbox, b.bbox) > 0;
   const byPage = new Map<number, Array<{ region: ContentRegion; index: number }>>();
   for (let i = 0; i < regions.length; i++) {
-    const r = regions[i]!;
+    const r = regions[i];
+    if (r == null) continue;
     const arr = byPage.get(r.pageNum);
     if (arr != null) {
       arr.push({ region: r, index: i });
@@ -200,9 +205,13 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
       const key = region.content.trim();
       if (key.length < 5) continue;
       const seen = seenContent.get(key) ?? [];
-      const existing = seen.find((i) => !toRemove.has(i) && samePlace(regions[i]!, region));
-      if (existing != null) {
-        const existingRegion = regions[existing]!;
+      const existing = seen.find((idx) => {
+        if (toRemove.has(idx)) return false;
+        const candidate = regions[idx];
+        return candidate != null && samePlace(candidate, region);
+      });
+      const existingRegion = existing != null ? regions[existing] : undefined;
+      if (existing != null && existingRegion != null) {
         if (region.caption != null && existingRegion.caption == null) {
           toRemove.add(existing);
           seen.push(index);
@@ -219,11 +228,11 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
       (p) => p.region.type === "text" && !toRemove.has(p.index) && p.region.content.length > 10,
     );
     for (let i = 0; i < textRegions.length; i++) {
-      if (toRemove.has(textRegions[i]!.index)) continue;
+      const a = textRegions[i];
+      if (a == null || toRemove.has(a.index)) continue;
       for (let j = i + 1; j < textRegions.length; j++) {
-        if (toRemove.has(textRegions[j]!.index)) continue;
-        const a = textRegions[i]!;
-        const b = textRegions[j]!;
+        const b = textRegions[j];
+        if (b == null || toRemove.has(b.index)) continue;
         const shorter = a.region.content.length <= b.region.content.length ? a : b;
         const longer = a.region.content.length > b.region.content.length ? a : b;
         if (

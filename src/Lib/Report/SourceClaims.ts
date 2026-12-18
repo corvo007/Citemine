@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** The writer's unresolved source claims: matching them to collected evidence and where each must be disclosed. */
 
 import type { DrEvidenceItem, UnverifiedClaim, WriterHandoff } from "@/Types/DeepResearch";
@@ -83,7 +82,7 @@ function extractNormalizedPmids(value: string | null | undefined): string[] {
 
 function extractNctIds(value: string | null | undefined): string[] {
   if (value == null) return [];
-  return [...new Set([...value.matchAll(/\bNCT\d{8}\b/giu)].map((match) => match[0]!.toUpperCase()))];
+  return [...new Set([...value.matchAll(/\bNCT\d{8}\b/giu)].map((match) => match[0].toUpperCase()))];
 }
 
 function sourceClaimText(claim: SourceClaim): string {
@@ -139,8 +138,8 @@ function claimResolvedByEvidence(claim: SourceClaim, evidenceRegistry: Map<strin
     ].filter((matched): matched is boolean => matched != null);
     if (targetMatches.length > 0) return targetMatches.some(Boolean);
   }
-  if (queryDois.length === 1) return evidenceDois.has(queryDois[0]!);
-  if (queryPmids.length === 1) return evidencePmids.has(queryPmids[0]!);
+  if (queryDois.length === 1 && queryDois[0] != null) return evidenceDois.has(queryDois[0]);
+  if (queryPmids.length === 1 && queryPmids[0] != null) return evidencePmids.has(queryPmids[0]);
   const identifiers = sourceClaimIdentifiers(claim);
   if (identifiers.dois.length > 0 || identifiers.pmids.length > 0) {
     return (

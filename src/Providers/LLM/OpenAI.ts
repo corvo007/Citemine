@@ -11,6 +11,14 @@ const reasoningDeltaSchema = z
   .object({ reasoning_content: z.string().optional(), reasoning: z.string().optional() })
   .passthrough();
 
+const openAIUsageExtrasSchema = z
+  .object({
+    prompt_tokens_details: z.object({ cached_tokens: z.number().optional() }).passthrough().optional(),
+    prompt_cache_hit_tokens: z.number().optional(),
+    prompt_cache_miss_tokens: z.number().optional(),
+  })
+  .passthrough();
+
 // ── Message conversion (shared) ───────────────────────────────
 
 function toOpenAIMessages(messages: ChatMessage[]): OpenAISDK.ChatCompletionMessageParam[] {
@@ -36,10 +44,11 @@ function toOpenAIMessages(messages: ChatMessage[]): OpenAISDK.ChatCompletionMess
 
 // ── Helpers ──────────────────────────────────────────────────
 
-function parseUsage(raw: Record<string, unknown>, promptTokens: number, completionTokens: number): TokenUsage {
-  const details = raw.prompt_tokens_details as Record<string, number> | undefined;
-  const cachedInputTokens = (raw.prompt_cache_hit_tokens as number | undefined) ?? details?.cached_tokens;
-  const cacheCreationTokens = raw.prompt_cache_miss_tokens as number | undefined;
+function parseUsage(raw: unknown, promptTokens: number, completionTokens: number): TokenUsage {
+  const parsed = openAIUsageExtrasSchema.safeParse(raw);
+  const extras = parsed.success ? parsed.data : undefined;
+  const cachedInputTokens = extras?.prompt_cache_hit_tokens ?? extras?.prompt_tokens_details?.cached_tokens;
+  const cacheCreationTokens = extras?.prompt_cache_miss_tokens;
   return {
     inputTokens: promptTokens,
     outputTokens: completionTokens,
@@ -95,13 +104,7 @@ export const adapter: LlmAdapter = {
       if (delta != null) yield delta;
       if (choice?.finish_reason) finishReason = choice.finish_reason;
       if (onUsage != null && chunk.usage != null) {
-        onUsage(
-          parseUsage(
-            chunk.usage as unknown as Record<string, unknown>,
-            chunk.usage.prompt_tokens,
-            chunk.usage.completion_tokens,
-          ),
-        );
+        onUsage(parseUsage(chunk.usage, chunk.usage.prompt_tokens, chunk.usage.completion_tokens));
       }
     }
     onFinish?.(normalizeStopReason(finishReason));
@@ -137,13 +140,7 @@ export const adapter: LlmAdapter = {
       if (delta != null) yield delta;
       if (choice?.finish_reason) finishReason = choice.finish_reason;
       if (onUsage != null && chunk.usage != null) {
-        onUsage(
-          parseUsage(
-            chunk.usage as unknown as Record<string, unknown>,
-            chunk.usage.prompt_tokens,
-            chunk.usage.completion_tokens,
-          ),
-        );
+        onUsage(parseUsage(chunk.usage, chunk.usage.prompt_tokens, chunk.usage.completion_tokens));
       }
     }
     onFinish?.(normalizeStopReason(finishReason));
@@ -201,11 +198,7 @@ export const adapter: LlmAdapter = {
       }
       if (choice?.finish_reason) finishReason = choice.finish_reason;
       if (chunk.usage) {
-        usage = parseUsage(
-          chunk.usage as unknown as Record<string, unknown>,
-          chunk.usage.prompt_tokens,
-          chunk.usage.completion_tokens,
-        );
+        usage = parseUsage(chunk.usage, chunk.usage.prompt_tokens, chunk.usage.completion_tokens);
       }
     }
 

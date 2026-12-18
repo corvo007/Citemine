@@ -1,7 +1,7 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Writer phase 3: single post-body reader-perspective pass inserting 0-3 self-contained callout boxes. */
 
 import { z } from "zod";
+import { extractJsonObjectText } from "@/Lib/Models/LlmJson";
 import { jsonrepair } from "jsonrepair";
 import { chatComplete } from "@/Providers/LLM";
 import { log } from "@/Lib/Logger";
@@ -33,15 +33,6 @@ const calloutBoxResponseSchema = z.object({
     .max(MAX_BOXES_PER_REPORT),
 });
 
-function extractJsonObject(raw: string): string {
-  const trimmed = raw.trim();
-  const fence = trimmed.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/u);
-  if (fence != null) return fence[1]!;
-  const first = trimmed.indexOf("{");
-  const last = trimmed.lastIndexOf("}");
-  return first >= 0 && last > first ? trimmed.slice(first, last + 1) : trimmed;
-}
-
 function validateAndRemapBoxCandidates(
   rawResponse: string,
   sections: readonly WrittenSection[],
@@ -50,7 +41,7 @@ function validateAndRemapBoxCandidates(
 ): { sections: WrittenSection[]; insertedCount: number; skippedReasons: string[] } | { issue: string } {
   let candidates: PlannedCalloutBox[];
   try {
-    const parsedJson = JSON.parse(jsonrepair(extractJsonObject(rawResponse)));
+    const parsedJson = JSON.parse(jsonrepair(extractJsonObjectText(rawResponse)));
     const parsed = calloutBoxResponseSchema.safeParse(parsedJson);
     if (!parsed.success) {
       return { issue: `JSON schema validation failed: ${JSON.stringify(parsed.error.issues).slice(0, 400)}` };

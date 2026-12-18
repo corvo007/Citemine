@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * Paragraph splitting and merging — ported from MinerU's para_split.py (Apache 2.0).
  *
@@ -138,8 +137,9 @@ function isTextBlock(b: ParaBlock): boolean {
 function classifyBlock(block: ParaBlock): "text" | "list" | "index" {
   if (block.lines.length < 2) return "text";
 
-  const firstLine = block.lines[0]!;
-  const lastLine = block.lines[block.lines.length - 1]!;
+  const firstLine = block.lines[0];
+  const lastLine = block.lines[block.lines.length - 1];
+  if (firstLine == null || lastLine == null) return "text";
   const lineHeight = firstLine.bbox.y2 - firstLine.bbox.y1;
   const blockWidth = block.bboxFs.x2 - block.bboxFs.x1;
 
@@ -202,8 +202,9 @@ function classifyBlock(block: ParaBlock): "text" | "list" | "index" {
   let numEndCount = 0;
   let flagEndCount = 0;
   for (const lt of linesText) {
-    if (lt.length > 0) {
-      if (LIST_END_FLAG.has(lt[lt.length - 1]!)) flagEndCount++;
+    const tail = lt.at(-1);
+    if (tail != null) {
+      if (LIST_END_FLAG.has(tail)) flagEndCount++;
       if (/^\d/.test(lt)) numStartCount++;
       if (/\d$/.test(lt)) numEndCount++;
     }
@@ -283,7 +284,8 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
   // Hard limit: don't merge if the receiver is already large enough
   if (block2.content.length >= MAX_REGION_CHARS) return false;
 
-  const firstLine = block1.lines[0]!;
+  const firstLine = block1.lines[0];
+  if (firstLine == null) return false;
   const lineHeight = firstLine.bbox.y2 - firstLine.bbox.y1;
   if (lineHeight <= 0) return false;
 
@@ -294,13 +296,13 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
   // Condition 0: block1's first line must be left-aligned with block1's bboxFs
   if (Math.abs(block1.bboxFs.x1 - firstLine.bbox.x1) >= lineHeight / 2) return false;
 
-  const lastLine = block2.lines[block2.lines.length - 1]!;
+  const lastLine = block2.lines[block2.lines.length - 1];
+  if (lastLine == null) return false;
   const lastText = lastLine.text.trim();
   const firstText = firstLine.text.trim();
-  if (lastText.length === 0 || firstText.length === 0) return false;
-
-  const lastChar = lastText[lastText.length - 1]!;
-  const firstChar = firstText[0]!;
+  const lastChar = lastText.at(-1);
+  const firstChar = firstText[0];
+  if (lastChar == null || firstChar == null) return false;
 
   // Line fill analysis: a strictly full line (gap < 0.3× lineHeight) means the text
   // continues — the line break is just typesetting, not a paragraph boundary.
@@ -396,16 +398,18 @@ function mergeContinuations(blocks: ParaBlock[]): void {
  */
 function continuesInto(before: ParaBlock, after: ParaBlock): boolean {
   if (before.lines.length < 2 || after.lines.length === 0 || spatiallyAdjacent(after, before)) return false;
-  const lastLine = before.lines[before.lines.length - 1]!;
-  const firstLine = after.lines[0]!;
+  const lastLine = before.lines[before.lines.length - 1];
+  const firstLine = after.lines[0];
+  if (lastLine == null || firstLine == null) return false;
   const lastHeight = lastLine.bbox.y2 - lastLine.bbox.y1;
   const firstHeight = firstLine.bbox.y2 - firstLine.bbox.y1;
   if (lastHeight <= 0 || firstHeight <= 0) return false;
   const lastText = lastLine.text.trim();
   const firstText = firstLine.text.trim();
-  if (lastText.length === 0 || firstText.length === 0) return false;
+  const lastChar = lastText.at(-1);
+  if (lastChar == null || firstText.length === 0) return false;
   const fillsLine = Math.abs(before.bboxFs.x2 - lastLine.bbox.x2) < lastHeight;
-  const midSentence = !LINE_STOP_FLAG.has(lastText[lastText.length - 1]!);
+  const midSentence = !LINE_STOP_FLAG.has(lastChar);
   const unindented = Math.abs(after.bboxFs.x1 - firstLine.bbox.x1) < firstHeight / 2;
   if (!fillsLine || !midSentence || !unindented || !/^\p{Ll}/u.test(firstText)) return false;
   // A paragraph's part is a full column: not much narrower than what carries it on.
@@ -467,8 +471,9 @@ function paraMergePage(blocks: ParaBlock[]): void {
 
     // Reverse-order merge (MinerU's approach: merge current into previous)
     for (let i = group.length - 1; i > 0; i--) {
-      const current = group[i]!;
-      const prev = group[i - 1]!;
+      const current = group[i];
+      const prev = group[i - 1];
+      if (current == null || prev == null) continue;
 
       if (current.linesDeleted || prev.linesDeleted) continue;
 

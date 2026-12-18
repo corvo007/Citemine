@@ -199,7 +199,7 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
     tx.delete(retrievalViews).where(eq(retrievalViews.workId, workId)).run();
     tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, workId)).run();
     tx.update(works)
-      .set({ embeddingStatus: "reextracting", ...sourceUpdate })
+      .set({ embeddingStatus: "reextracting", discourseStatus: "pending", ...sourceUpdate })
       .where(eq(works.id, workId))
       .run();
     return insertProjectedObjects(tx, workId, row.sourceMode, projected);

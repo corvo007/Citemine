@@ -1,5 +1,7 @@
+import { z } from "zod";
 import { providerWaitingMessage, runErrorMessage } from "@/Lib/Errors";
 import type { SseEnvelope } from "@/Lib/Sse/Events";
+import { followUpPassageSchema, followUpRecordSchema } from "@/Types/FollowUp";
 import type { FollowUp, FollowUpEvidence, FollowUpStatus } from "@/Lib/Api/Types";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
@@ -30,6 +32,32 @@ export interface FollowUpTurn {
   status: FollowUpStatus;
   error: UiMessage | null;
   activity: FollowUpActivity | null;
+}
+
+/** Lenient SSE parser for follow-up evidence events (records or passages, including partial test fixtures). */
+const followUpPassageEventSchema = followUpPassageSchema
+  .extend({
+    kind: z.literal("passage").default("passage"),
+    summary: followUpPassageSchema.shape.summary.default(""),
+    score: followUpPassageSchema.shape.score.default(0),
+    sourceText: followUpPassageSchema.shape.sourceText.default(null),
+    docTitle: followUpPassageSchema.shape.docTitle.default(null),
+    docAuthors: followUpPassageSchema.shape.docAuthors.default(null),
+    docYear: followUpPassageSchema.shape.docYear.default(null),
+    docQuartile: followUpPassageSchema.shape.docQuartile.default(null),
+    fullTextAvailable: followUpPassageSchema.shape.fullTextAvailable.default(false),
+    media: followUpPassageSchema.shape.media.default([]),
+    sectionKind: followUpPassageSchema.shape.sectionKind.default(null),
+  })
+  .passthrough();
+
+function parseFollowUpEvidenceEvent(data: Record<string, unknown>): FollowUpEvidence | null {
+  if (data.kind === "record") {
+    const parsed = followUpRecordSchema.safeParse(data);
+    return parsed.success ? parsed.data : null;
+  }
+  const parsed = followUpPassageEventSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
 }
 
 /** A follow-up source as the page shows it: a passage as is, a record read like a report reference. */
@@ -107,7 +135,9 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
       }
       return { ...turn };
     case "evidence": {
-      const item = citedEvidence(data as unknown as FollowUpEvidence);
+      const parsed = parseFollowUpEvidenceEvent(data);
+      if (parsed == null) return turn;
+      const item = citedEvidence(parsed);
       if (item == null) return turn;
       const rest = turn.evidence.filter((existing) => existing.contextId !== item.contextId);
       return { ...turn, evidence: [...rest, item].sort((a, b) => a.rank - b.rank) };

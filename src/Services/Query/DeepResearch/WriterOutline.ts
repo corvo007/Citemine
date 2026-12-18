@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Writer phase 1: hybrid outline loop with code-prefetched library catalog and 0-4 optional read-only tool steps. */
 
 import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
@@ -17,6 +16,7 @@ import {
   OUTLINE_SYSTEM_PROMPT,
 } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { chatComplete } from "@/Providers/LLM";
+import { extractJsonObjectText } from "@/Lib/Models/LlmJson";
 import { jsonrepair } from "jsonrepair";
 import { log } from "@/Lib/Logger";
 import { formatUnresolvedSourceClaims } from "@/Lib/Report/SourceClaims";
@@ -32,18 +32,6 @@ function formatCatalogLine(paper: PaperSummary): string {
   const textState = paper.fullTextAvailable ? "full-text" : "abstract-only";
   const title = paper.title.length > 120 ? `${paper.title.slice(0, 120)}…` : paper.title;
   return `- ${paper.paperId} | ${paper.year || "n.d."} | ${journal} | ${cites} | ${type} | ${textState} | ${title}`;
-}
-
-function extractOutlineJsonString(resp: string): string {
-  let raw = resp.trim();
-  const fenceMatch = raw.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/u);
-  if (fenceMatch != null) raw = fenceMatch[1]!;
-  else {
-    const firstBrace = raw.indexOf("{");
-    const lastBrace = raw.lastIndexOf("}");
-    if (firstBrace >= 0 && lastBrace > firstBrace) raw = raw.slice(firstBrace, lastBrace + 1);
-  }
-  return raw;
 }
 
 export async function generateOutline(
@@ -133,7 +121,7 @@ export async function generateOutline(
   let lastFailure = "unknown structured-output failure";
   const validateOutlineText = (resp: string): { outline: WriterOutline } | { issue: string } => {
     try {
-      const json = JSON.parse(jsonrepair(extractOutlineJsonString(resp)));
+      const json = JSON.parse(jsonrepair(extractJsonObjectText(resp)));
       const parsed = writerOutlineSchema.safeParse(json);
       if (!parsed.success) {
         const issues = JSON.stringify(parsed.error.issues).slice(0, 500);

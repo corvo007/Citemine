@@ -36,7 +36,7 @@ import {
   MAX_BOXES_PER_REPORT,
   renumberBoxTitles,
 } from "@/Lib/Report/CalloutBoxes";
-import { collapseRepeatedPaste } from "@/Lib/Query/InputNormalize";
+import { collapseRepeatedPaste } from "@/Types/InputNormalize";
 import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { batchExecuteParamsSchema } from "@/Types/DrTools";
@@ -638,9 +638,10 @@ check(
       `## 2. Multi-part Body\n\n### Invented Sub\n\n${updatedSubBBody}`,
       multiSubOriginalSection,
     ).error?.includes("does not match any subsection") === true &&
-    expandSingleSectionSubsectionPatches(`### Invented Sub\n\n${updatedSubBBody}`, multiSubOriginalSection).error?.includes(
-      "does not match any subsection",
-    ) === true,
+    expandSingleSectionSubsectionPatches(
+      `### Invented Sub\n\n${updatedSubBBody}`,
+      multiSubOriginalSection,
+    ).error?.includes("does not match any subsection") === true,
 );
 check(
   "validateSingleRevisedSection enforces exact single H2, heading hierarchy, [E#] citation, and complete prose",
@@ -657,16 +658,12 @@ check(
       "1. Expected title",
     ).issue?.includes("[E#]") === true &&
     validateSingleRevisedSection(`## 1. Expected title\n\nToo short [E1]`, "1. Expected title").text == null &&
-    validateSingleRevisedSection(
-      `## 1. Opening\n\n### Illegal Subheading\n\n${revisionBody}`,
-      "1. Opening",
-      { forbidH3: true },
-    ).issue?.includes("forbidden in the opening and closing sections") === true &&
-    validateSingleRevisedSection(
-      `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}`,
-      "2. Multi-part Body",
-      { expectedSubsections: ["Sub A", "Sub B"] },
-    ).issue?.includes('missing or out-of-order ### subsection heading "Sub B"') === true &&
+    validateSingleRevisedSection(`## 1. Opening\n\n### Illegal Subheading\n\n${revisionBody}`, "1. Opening", {
+      forbidH3: true,
+    }).issue?.includes("forbidden in the opening and closing sections") === true &&
+    validateSingleRevisedSection(`## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}`, "2. Multi-part Body", {
+      expectedSubsections: ["Sub A", "Sub B"],
+    }).issue?.includes('missing or out-of-order ### subsection heading "Sub B"') === true &&
     validateSingleRevisedSection(
       `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}\n\n### Sub B\n\n${revisionBody}`,
       "2. Multi-part Body",
@@ -746,7 +743,13 @@ check(
 );
 const parsedPlan = readRevisionPlan({
   dispositions: [
-    { issueId: "R1", status: "accepted", rationale: "Confirmed [E1]", requiresEdit: true, targetSections: ["1. Intro"] },
+    {
+      issueId: "R1",
+      status: "accepted",
+      rationale: "Confirmed [E1]",
+      requiresEdit: true,
+      targetSections: ["1. Intro"],
+    },
   ],
   sectionTasks: [
     {

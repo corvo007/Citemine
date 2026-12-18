@@ -31,7 +31,6 @@ import { resolveDataDir } from "@/Lib/Paths";
 import { requestDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
-export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { eq, and, ne } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { unlinkSync, rmSync, existsSync } from "node:fs";

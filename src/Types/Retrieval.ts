@@ -1,5 +1,20 @@
 import { z } from "zod";
-import { PAPER_TYPES } from "@/Lib/Paper/PaperTypeNormalize";
+
+export const PAPER_TYPES = [
+  "article",
+  "review",
+  "preprint",
+  "conference",
+  "meta-analysis",
+  "case-report",
+  "clinical-trial",
+  "editorial",
+  "letter",
+  "book",
+  "book-chapter",
+  "dataset",
+  "other",
+] as const;
 
 export const sciQuartileSchema = z.enum(["Q1", "Q2", "Q3", "Q4"]);
 export const paperTypeSchema = z.enum(PAPER_TYPES);

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Writer phase 2: sequential top-level section writing, and each chapter's lead. */
 
 import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
@@ -424,13 +423,17 @@ export async function writeSectionWithAgentLoop(
   );
   const handoffParts = [
     leadResult.handoffNote.length > 0 ? `Lead: ${leadResult.handoffNote}` : "",
-    ...subResults.map((r, idx) => (r.handoffNote.length > 0 ? `### ${subsections[idx]!.title}\n${r.handoffNote}` : "")),
+    ...subResults.map((r, idx) => {
+      const subTitle = subsections[idx]?.title;
+      return r.handoffNote.length > 0 && subTitle != null ? `### ${subTitle}\n${r.handoffNote}` : "";
+    }),
   ].filter((part) => part.length > 0);
   const readerHandoffParts = [
     leadResult.readerHandoff.length > 0 ? `Lead: ${leadResult.readerHandoff}` : "",
-    ...subResults.map((r, idx) =>
-      r.readerHandoff.length > 0 ? `### ${subsections[idx]!.title}\n${r.readerHandoff}` : "",
-    ),
+    ...subResults.map((r, idx) => {
+      const subTitle = subsections[idx]?.title;
+      return r.readerHandoff.length > 0 && subTitle != null ? `### ${subTitle}\n${r.readerHandoff}` : "";
+    }),
   ].filter((part) => part.length > 0);
 
   return {

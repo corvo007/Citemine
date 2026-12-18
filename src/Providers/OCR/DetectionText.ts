@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- bbox/detection access with validated indices */
 /** Reading the text inside layout detections: line matching, overlap removal, rotated tables and table Markdown. */
 
 import type { BBox, TextLine } from "@/Types/Retrieval";
@@ -27,12 +26,14 @@ export class TextLineIndex {
     let hi = lines.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (this.maximumBottom[mid]! <= box.y1) lo = mid + 1;
+      const bottom = this.maximumBottom[mid];
+      if (bottom != null && bottom <= box.y1) lo = mid + 1;
       else hi = mid;
     }
     const result: NativeTextLine[] = [];
-    for (let i = lo; i < lines.length && lines[i]!.y < box.y2; i++) {
-      const l = lines[i]!;
+    for (let i = lo; i < lines.length; i++) {
+      const l = lines[i];
+      if (l == null || l.y >= box.y2) break;
       if (l.y + l.h > box.y1 && l.x < box.x2 && l.x + l.w > box.x1) result.push(l);
     }
     return result;
@@ -73,12 +74,14 @@ export function removeOverlappingDetections(detections: NativeDetection[]): Nati
   const toRemove = new Set<number>();
 
   for (let i = 0; i < detections.length; i++) {
-    if (toRemove.has(i)) continue;
+    const detA = detections[i];
+    if (detA == null || toRemove.has(i)) continue;
     for (let j = i + 1; j < detections.length; j++) {
-      if (toRemove.has(j)) continue;
+      const detB = detections[j];
+      if (detB == null || toRemove.has(j)) continue;
 
-      const a = detections[i]!.box;
-      const b = detections[j]!.box;
+      const a = detA.box;
+      const b = detB.box;
 
       const xLeft = Math.max(a[0], b[0]);
       const yTop = Math.max(a[1], b[1]);
@@ -94,8 +97,8 @@ export function removeOverlappingDetections(detections: NativeDetection[]): Nati
 
       if (minArea <= 0) continue;
       if (interArea / minArea > OVERLAP_THRESHOLD) {
-        if (detections[i]!.score < detections[j]!.score) toRemove.add(i);
-        else if (detections[i]!.score > detections[j]!.score) toRemove.add(j);
+        if (detA.score < detB.score) toRemove.add(i);
+        else if (detA.score > detB.score) toRemove.add(j);
         else toRemove.add(areaA <= areaB ? i : j);
       }
     }

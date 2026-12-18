@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- grid indices are bounded by validated rows and columns */
 import { tableRowsToMarkdown, type TableCell } from "@/Lib/Html/HtmlTable";
 import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
@@ -101,13 +100,20 @@ function parseCandidate(
   const cols = [...(strategy === "model" || strategy === "repaired-model" ? detectedColumns : inferred.columns)].sort(
     (a, b) => a.x1 - b.x1,
   );
-  if (strategy === "model" && rows.some((row, i) => i > 0 && isDuplicateRow(rows[i - 1]!, row, lines, zoom))) {
+  if (
+    strategy === "model" &&
+    rows.some((row, i) => {
+      const prev = i > 0 ? rows[i - 1] : undefined;
+      return prev != null && isDuplicateRow(prev, row, lines, zoom);
+    })
+  ) {
     issues.push("Duplicate overlapping row detections");
   }
   if (strategy !== "model" && strategy !== "aligned-grid") {
     for (let i = rows.length - 1; i > 0; i--) {
-      const previous = rows[i - 1]!,
-        current = rows[i]!;
+      const previous = rows[i - 1],
+        current = rows[i];
+      if (previous == null || current == null) continue;
       if (isDuplicateRow(previous, current, lines, zoom)) {
         previous.y2 = Math.max(previous.y2, current.y2);
         rows.splice(i, 1);
@@ -154,12 +160,14 @@ function parseCandidate(
     }
     rows.sort((a, b) => a.y1 - b.y1);
     for (let i = rows.length - 1; i >= 0; i--) {
-      const row = rows[i]!;
+      const row = rows[i];
+      if (row == null) continue;
       if (!lines.some((line) => (line.y + line.h / 2) * zoom >= row.y1 && (line.y + line.h / 2) * zoom <= row.y2))
         rows.splice(i, 1);
     }
   }
-  if (!rows.length || !cols.length)
+  const [firstRow, lastRow, firstCol, lastCol] = [rows[0], rows.at(-1), cols[0], cols.at(-1)];
+  if (!firstRow || !lastRow || !firstCol || !lastCol)
     throw new Error("Table has no readable PDF text; OCR is required to reconstruct it.");
   if (
     headers.length &&
@@ -170,17 +178,18 @@ function parseCandidate(
     issues.push("Row grid does not cover the detected header");
   }
   if (cols.length > 256) throw new Error("Table exceeds the Markdown formatter's 256-column limit.");
-  const rowEdges = [rows[0]!.y1, ...rows.slice(1).map((r, i) => (rows[i]!.y2 + r.y1) / 2), rows.at(-1)!.y2];
-  const colEdges = [cols[0]!.x1, ...cols.slice(1).map((c, i) => (cols[i]!.x2 + c.x1) / 2), cols.at(-1)!.x2];
+  const rowEdges = [firstRow.y1, ...rows.slice(1).map((r, i) => ((rows[i]?.y2 ?? r.y1) + r.y1) / 2), lastRow.y2];
+  const colEdges = [firstCol.x1, ...cols.slice(1).map((c, i) => ((cols[i]?.x2 ?? c.x1) + c.x1) / 2), lastCol.x2];
   if (strategy !== "model") {
-    rowEdges[0] = Math.min(rowEdges[0]!, ...lines.map((line) => line.y * zoom));
-    rowEdges[rowEdges.length - 1] = Math.max(rowEdges.at(-1)!, ...lines.map((line) => (line.y + line.h) * zoom));
-    colEdges[0] = Math.min(colEdges[0]!, ...lines.map((line) => line.x * zoom));
-    colEdges[colEdges.length - 1] = Math.max(colEdges.at(-1)!, ...lines.map((line) => (line.x + line.w) * zoom));
+    rowEdges[0] = Math.min(rowEdges[0] ?? firstRow.y1, ...lines.map((line) => line.y * zoom));
+    rowEdges[rowEdges.length - 1] = Math.max(rowEdges.at(-1) ?? lastRow.y2, ...lines.map((l) => (l.y + l.h) * zoom));
+    colEdges[0] = Math.min(colEdges[0] ?? firstCol.x1, ...lines.map((line) => line.x * zoom));
+    colEdges[colEdges.length - 1] = Math.max(colEdges.at(-1) ?? lastCol.x2, ...lines.map((l) => (l.x + l.w) * zoom));
   }
-  const rowAt = (y: number) => rows.findIndex((_, i) => y >= rowEdges[i]! && y <= rowEdges[i + 1]!);
-  const columnAt = (x: number) => cols.findIndex((_, i) => x >= colEdges[i]! && x <= colEdges[i + 1]!);
-  if ([rowEdges, colEdges].some((edges) => edges.some((edge, i) => i > 0 && edge <= edges[i - 1]!))) {
+  const edgeAt = (edges: number[], idx: number): number => edges[idx] ?? 0;
+  const rowAt = (y: number) => rows.findIndex((_, i) => y >= edgeAt(rowEdges, i) && y <= edgeAt(rowEdges, i + 1));
+  const columnAt = (x: number) => cols.findIndex((_, i) => x >= edgeAt(colEdges, i) && x <= edgeAt(colEdges, i + 1));
+  if ([rowEdges, colEdges].some((edges) => edges.some((edge, i) => i > 0 && edge <= edgeAt(edges, i - 1)))) {
     issues.push("Grid boundaries are not strictly ordered");
   }
   lines = lines.flatMap((line) => splitNumbersAcrossColumns(line, columnAt, zoom) ?? [line]);
@@ -223,38 +232,47 @@ function parseCandidate(
         ? [i]
         : [],
     );
-    if (!rr.length || !cc.length) {
+    const firstSpanCol = cc[0];
+    const lastSpanCol = cc.at(-1);
+    if (!rr.length || firstSpanCol == null || lastSpanCol == null) {
       if (strategy === "model") issues.push("Merged span has no matching rows or columns");
       continue;
     }
     if (rr.length * cc.length === 1) continue;
     if (strategy !== "model" && rr.length > 1 && headers.some((h) => span.y1 < h.y2)) {
+      const leftEdge = edgeAt(colEdges, firstSpanCol);
       const cutsParent = lines.some(
         (line) =>
           rr.includes(rowAt((line.y + line.h / 2) * zoom)) &&
-          line.x * zoom < colEdges[cc[0]!]! &&
-          (line.x + line.w) * zoom > colEdges[cc[0]!]! &&
+          line.x * zoom < leftEdge &&
+          (line.x + line.w) * zoom > leftEdge &&
           !cc.includes(columnAt((line.x + line.w / 2) * zoom)),
       );
       if (cutsParent) continue;
     }
     // A conflicting span does not invalidate the underlying rows and columns.
-    if (rr.some((r) => cc.some((c) => claimed.has(owners[r]![c]!)))) {
+    const isClaimed = (r: number, c: number) => {
+      const owner = owners[r]?.[c];
+      return owner != null && claimed.has(owner);
+    };
+    if (rr.some((r) => cc.some((c) => isClaimed(r, c)))) {
       if (strategy === "model") {
         issues.push(`Conflicting span at rows ${rr.join(",")}, columns ${cc.join(",")}`);
         continue;
       }
-      rr = rr.filter((r) => cc.every((c) => !claimed.has(owners[r]![c]!)));
-      if (!rr.length || rr.some((r, i) => i > 0 && r !== rr[i - 1]! + 1)) continue;
+      rr = rr.filter((r) => cc.every((c) => !isClaimed(r, c)));
+      if (!rr.length || rr.some((r, i) => i > 0 && r !== (rr[i - 1] ?? r) + 1)) continue;
     }
     if (rr.length * cc.length > 1) {
+      const leftEdge = edgeAt(colEdges, firstSpanCol);
+      const rightEdge = edgeAt(colEdges, lastSpanCol + 1);
       const crossesRowHeading =
         rr.length > 1 &&
         !sharedSpans.includes(span) &&
         lines.some(
           (line) =>
             rr.includes(rowAt((line.y + line.h / 2) * zoom)) &&
-            ((line.x * zoom < colEdges[cc[0]!]! && (line.x + line.w) * zoom > colEdges[cc.at(-1)! + 1]!) ||
+            ((line.x * zoom < leftEdge && (line.x + line.w) * zoom > rightEdge) ||
               (columnAt((line.x + line.w / 2) * zoom) === 0 &&
                 !isNumericRun(line.text) &&
                 lines.filter((other) => rowAt((other.y + other.h / 2) * zoom) === rowAt((line.y + line.h / 2) * zoom))
@@ -273,13 +291,15 @@ function parseCandidate(
         withinHeader &&
         rr.length > 1 &&
         cc.length === 1 &&
-        contents.some((line) => line.x * zoom < colEdges[cc[0]!]! || (line.x + line.w) * zoom > colEdges[cc[0]! + 1]!)
+        contents.some(
+          (line) => line.x * zoom < leftEdge || (line.x + line.w) * zoom > edgeAt(colEdges, firstSpanCol + 1),
+        )
       ) {
         if (strategy === "model") issues.push("Vertical header span cuts a parent heading");
         continue;
       }
       if (!withinHeader && rr.length > 1 && contents.length > 0) {
-        const trimmed = trimBodySpan(rr, cc[0]!, contents, lines, rowEdges, zoom, rowAt, columnAt);
+        const trimmed = trimBodySpan(rr, firstSpanCol, contents, lines, rowEdges, zoom, rowAt, columnAt);
         if (trimmed.issue != null) {
           if (strategy === "model") {
             issues.push(`${trimmed.issue} at rows ${rr.join(",")}, columns ${cc.join(",")}`);
@@ -313,10 +333,16 @@ function parseCandidate(
         continue;
       }
     }
-    const resolvedOwner = owners[rr[0]!]![cc[0]!]!;
+    const firstSpanRow = rr[0];
+    const resolvedOwner = firstSpanRow != null ? owners[firstSpanRow]?.[firstSpanCol] : undefined;
+    if (resolvedOwner == null) continue;
     resolvedOwner.rowSpan = rr.length;
     resolvedOwner.colSpan = cc.length;
-    for (const r of rr) for (const c of cc) owners[r]![c] = resolvedOwner;
+    for (const r of rr) {
+      const ownerRow = owners[r];
+      if (ownerRow == null) continue;
+      for (const c of cc) ownerRow[c] = resolvedOwner;
+    }
     claimed.add(resolvedOwner);
   }
   for (const line of lines) {
@@ -326,7 +352,10 @@ function parseCandidate(
     if (ri >= 0 && left >= 0 && headers.some((h) => (line.y + line.h / 2) * zoom <= h.y2)) {
       let start = left,
         end = right;
-      const free = (c: number) => owners[ri]![c]!.row === ri && owners[ri]![c]!.rowSpan === 1;
+      const free = (c: number) => {
+        const cell = owners[ri]?.[c];
+        return cell != null && cell.row === ri && cell.rowSpan === 1;
+      };
       while (start > 0 && free(start - 1)) start--;
       while (end + 1 < cols.length && free(end + 1)) end++;
       const onlyHeading = !lines.some(
@@ -361,12 +390,16 @@ function parseCandidate(
     if (occupied) continue;
     if (left === 0 && !lines.some((other) => other !== line && rowAt((other.y + other.h / 2) * zoom) === ri))
       right = cols.length - 1;
-    const owner = owners[ri]![left]!;
-    if (owner.rowSpan > 1 || owner.column !== left) continue;
+    const ownerRow = owners[ri];
+    const owner = ownerRow?.[left];
+    if (ownerRow == null || owner == null || owner.rowSpan > 1 || owner.column !== left) continue;
     // A heading extends only over columns no other span holds: two overlapping spans orphan one cell.
     const free = (ci: number) => {
-      const other = owners[ri]![ci]!;
-      return other === owner || (other.column === ci && other.row === ri && other.colSpan * other.rowSpan === 1);
+      const other = ownerRow[ci];
+      return (
+        other != null &&
+        (other === owner || (other.column === ci && other.row === ri && other.colSpan * other.rowSpan === 1))
+      );
     };
     let end = left;
     while (end < right && free(end + 1)) end++;
@@ -377,25 +410,27 @@ function parseCandidate(
       continue;
     }
     owner.colSpan = right - left + 1;
-    for (let ci = left; ci <= right; ci++) owners[ri]![ci] = owner;
+    for (let ci = left; ci <= right; ci++) ownerRow[ci] = owner;
     claimed.add(owner);
   }
   const place = (line: NativeTextLine) => {
     const ri = rowAt((line.y + line.h / 2) * zoom);
     const ci = columnAt((line.x + line.w / 2) * zoom);
     // An issue rejects the candidate; the run still joins its nearest cell for best-effort output.
-    const clamp = (i: number, n: number, at: number, edges: number[]) => (i >= 0 ? i : at < edges[0]! ? 0 : n - 1);
+    const clamp = (i: number, n: number, at: number, edges: number[]) =>
+      i >= 0 ? i : at < edgeAt(edges, 0) ? 0 : n - 1;
     const cell =
       owners[ri]?.[ci] ??
-      owners[clamp(ri, rows.length, (line.y + line.h / 2) * zoom, rowEdges)]![
+      owners[clamp(ri, rows.length, (line.y + line.h / 2) * zoom, rowEdges)]?.[
         clamp(ci, cols.length, (line.x + line.w / 2) * zoom, colEdges)
-      ]!;
+      ];
+    if (cell == null) return;
     if (owners[ri]?.[ci] == null) issues.push(`Outside grid: ${line.text}`);
     const ink = line.chars.filter(hasInk);
     const left = ink.length ? Math.min(...ink.map((c) => (c.x + c.w / 2) * zoom)) : line.x * zoom;
     const right = ink.length ? Math.max(...ink.map((c) => (c.x + c.w / 2) * zoom)) : (line.x + line.w) * zoom;
-    const start = colEdges[cell.column]!,
-      end = colEdges[cell.column + cell.colSpan]!;
+    const start = edgeAt(colEdges, cell.column),
+      end = edgeAt(colEdges, cell.column + cell.colSpan);
     if (left < start || right > end) {
       const parts = splitAtColumnEdge(line, left < start ? start : end, zoom);
       if (parts != null) {
@@ -444,13 +479,17 @@ function parseCandidate(
   }
   // Leaf labels need a grouped parent header. A categorical first data row
   // followed by numbers is not evidence of another header level.
+  const prevHeaderRow = headerCount > 0 ? owners[headerCount - 1] : undefined;
+  const nextHeaderRow = owners[headerCount];
+  const followingHeaderRow = owners[headerCount + 1];
   if (
-    headerCount > 0 &&
-    headerCount + 1 < rows.length &&
-    owners[headerCount - 1]!.some((cell) => cell.colSpan > 1 && cell.colSpan < cols.length)
+    prevHeaderRow != null &&
+    nextHeaderRow != null &&
+    followingHeaderRow != null &&
+    prevHeaderRow.some((cell) => cell.colSpan > 1 && cell.colSpan < cols.length)
   ) {
-    const next = [...new Set(owners[headerCount]!)].flatMap((cell) => cell.lines);
-    const following = [...new Set(owners[headerCount + 1]!)].flatMap((cell) => cell.lines);
+    const next = [...new Set(nextHeaderRow)].flatMap((cell) => cell.lines);
+    const following = [...new Set(followingHeaderRow)].flatMap((cell) => cell.lines);
     const occupied = new Set(next.map((line) => columnAt((line.x + line.w / 2) * zoom))).size;
     if (
       occupied >= Math.ceil(cols.length / 2) &&
@@ -466,9 +505,10 @@ function parseCandidate(
     headerCount--;
   }
   for (const cell of new Set(owners.flat())) {
-    for (let i = 0; i < cell.lines.length; i++)
+    for (let i = 0; i < cell.lines.length; i++) {
+      const line = cell.lines[i];
+      if (line == null) continue;
       for (const other of cell.lines.slice(i + 1)) {
-        const line = cell.lines[i]!;
         const separated = Math.abs(line.y - other.y) > Math.min(line.h, other.h) / 2;
         const distinctRows = rowAt((line.y + line.h / 2) * zoom) !== rowAt((other.y + other.h / 2) * zoom);
         const supportedRows =
@@ -508,6 +548,7 @@ function parseCandidate(
           issues.push(`Separate horizontal runs collapsed in row ${cell.row}, column ${cell.column}`);
         }
       }
+    }
   }
   // Text in a cell that no grid position emits would vanish from the table without a trace.
   for (const cell of new Set(owners.flat())) {

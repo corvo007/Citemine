@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- array bounds checked before indexed access */
 import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
 
@@ -133,11 +132,11 @@ export function groupBelowGridBands(belowBands: BBox[], lines: NativeTextLine[],
 
   const groups: BBox[] = [];
   for (const band of sorted) {
-    if (groups.length === 0) {
+    const prev = groups.at(-1);
+    if (prev == null) {
       groups.push({ ...band });
       continue;
     }
-    const prev = groups.at(-1)!;
     const prevLines = linesIn(prev);
     const currLines = linesIn(band);
 
@@ -196,9 +195,15 @@ export function trimBodySpan(
   let issue: string | null = null;
   const label =
     (Math.min(...contents.map((line) => line.y)) + Math.max(...contents.map((line) => line.y + line.h))) / 2;
-  const lowLabel = (r: number[]) =>
-    label * zoom - (rowEdges[r[0]!]! + rowEdges[r.at(-1)! + 1]!) / 2 >
-    (rowEdges[r.at(-1)! + 1]! - rowEdges[r[0]!]!) / r.length / 4;
+  const lowLabel = (r: number[]) => {
+    const first = r[0];
+    const last = r.at(-1);
+    if (first == null || last == null) return false;
+    const top = rowEdges[first];
+    const bottom = rowEdges[last + 1];
+    if (top == null || bottom == null) return false;
+    return label * zoom - (top + bottom) / 2 > (bottom - top) / r.length / 4;
+  };
   if (lowLabel(rows)) {
     issue = "Vertical span extends above its label";
     while (rows.length > 1 && lowLabel(rows)) rows = rows.slice(1);
@@ -209,9 +214,12 @@ export function trimBodySpan(
   );
   const labelRows = contents.map(rowOf);
   const groupStarts = rows.filter((r, i) => i > 0 && parentRows.has(r) && !parentRows.has(r - 1));
-  const lo = Math.max(rows[0]!, ...groupStarts.filter((r) => r <= Math.min(...labelRows)));
-  const hi = Math.min(rows.at(-1)!, ...groupStarts.filter((r) => r > Math.max(...labelRows)).map((r) => r - 1));
-  if (lo > rows[0]! || hi < rows.at(-1)!) {
+  const firstRow = rows[0];
+  const lastRow = rows.at(-1);
+  if (firstRow == null || lastRow == null) return { rows, issue };
+  const lo = Math.max(firstRow, ...groupStarts.filter((r) => r <= Math.min(...labelRows)));
+  const hi = Math.min(lastRow, ...groupStarts.filter((r) => r > Math.max(...labelRows)).map((r) => r - 1));
+  if (lo > firstRow || hi < lastRow) {
     issue ??= "Vertical span crosses a parent group";
     rows = rows.filter((r) => r >= lo && r <= hi);
   }
@@ -239,16 +247,17 @@ export function reconstructBands(lines: NativeTextLine[], zoom: number) {
     .filter((group) => group.length === anchors.length)
     .map((group) => [...group].sort((a, b) => a.x - b.x));
   const columns = anchors.map((_, i) => ({
-    x1: Math.min(...aligned.map((group) => group[i]!.x)) * zoom,
-    x2: Math.max(...aligned.map((group) => group[i]!.x + group[i]!.w)) * zoom,
+    x1: Math.min(...aligned.flatMap((group) => (group[i] != null ? [group[i].x] : []))) * zoom,
+    x2: Math.max(...aligned.flatMap((group) => (group[i] != null ? [group[i].x + group[i].w] : []))) * zoom,
     y1: boxes[0]?.y1 ?? 0,
     y2: boxes.at(-1)?.y2 ?? 0,
   }));
   // Wrapped headings can be wider than numeric body cells. Extend only into a
   // measured gutter, anchored by the same horizontal text position.
   for (let i = 0; i < columns.length; i++) {
-    const column = columns[i]!,
-      next = columns[i + 1];
+    const column = columns[i];
+    if (column == null) continue;
+    const next = columns[i + 1];
     const anchored = lines.filter(
       (line) =>
         line.x * zoom >= column.x1 &&
@@ -287,8 +296,11 @@ export function splitIndependentTableBoxes(
         (line.x + line.w / 2) * zoom <= column.x2,
     );
   for (let i = 2; i <= sorted.length - 2; i++) {
-    const left = numeric(sorted[i - 1]!),
-      right = numeric(sorted[i]!);
+    const leftCol = sorted[i - 1],
+      rightCol = sorted[i];
+    if (leftCol == null || rightCol == null) continue;
+    const left = numeric(leftCol),
+      right = numeric(rightCol);
     if (
       Math.min(left.length, right.length) < 5 ||
       Math.abs(left.length - right.length) < 2 ||
@@ -326,9 +338,11 @@ export function inferSharedValueSpans(
     (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2;
   const starts = rows.flatMap((row, i) => {
     const content = lines.filter((line) => inside(line, row));
+    const only = content[0];
     return row.y1 >= Math.max(0, ...headers.map((h) => h.y2)) &&
       content.length === 1 &&
-      (content[0]!.x + content[0]!.w / 2) * zoom <= first.x2
+      only != null &&
+      (only.x + only.w / 2) * zoom <= first.x2
       ? [i]
       : [];
   });
@@ -345,9 +359,9 @@ export function inferSharedValueSpans(
         (line) =>
           inside(line, band) && (line.x + line.w / 2) * zoom >= column.x1 && (line.x + line.w / 2) * zoom <= column.x2,
       );
-      if (content.length !== 1) return null;
-      const line = content[0]!;
-      const rowHeight = group.map((row) => row.y2 - row.y1).sort((a, b) => a - b)[Math.floor(group.length / 2)]!;
+      const line = content[0];
+      if (content.length !== 1 || line == null) return null;
+      const rowHeight = group.map((row) => row.y2 - row.y1).sort((a, b) => a - b)[Math.floor(group.length / 2)] ?? 0;
       return Math.abs((line.y + line.h / 2) * zoom - (band.y1 + band.y2) / 2) <= rowHeight ? band : null;
     });
     if (candidates.every((band): band is BBox => band != null)) spans.push(...candidates);

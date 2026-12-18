@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DATA_DIR } from "@/DB/Client";
+import { resolveDataDir } from "@/Lib/Paths";
 import { log } from "@/Lib/Logger";
 
-const TRACES_DIR = join(DATA_DIR, "traces");
+const TRACES_DIR = join(resolveDataDir(), "traces");
 
 // ─── Constants ────────────────────────────────────────────────
 
