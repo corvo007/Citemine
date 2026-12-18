@@ -19,6 +19,7 @@ import { getSettings } from "@/Services/Settings";
 import { tryExtractFullText } from "@/Providers/FullText";
 import { convertToContentRegions } from "@/Providers/FullText/Types";
 import { ingestFromFullText, batchEmbedChunk } from "@/Services/Ingestion/Ingestion";
+import { markWorksEmbedded } from "@/Services/Ingestion/IngestionRepository";
 import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
@@ -201,7 +202,9 @@ async function runTest(
   result.regions = regions.length;
 
   console.log(`      ✅ ${fullText.title.slice(0, 50)}`);
-  console.log(`      Source: ${fullText.source} | Sections: ${fullText.sections.length} | Figures: ${fullText.figures.length}`);
+  console.log(
+    `      Source: ${fullText.source} | Sections: ${fullText.sections.length} | Figures: ${fullText.figures.length}`,
+  );
   console.log(`      Regions: ${regions.length} | Abstract: ${fullText.abstract.length} chars`);
 
   // Step 2: Ingest
@@ -237,8 +240,14 @@ async function runTest(
     result.ingestion = "success";
     result.objects = ingestResult.objectCount;
     result.embeddings = ingestResult.pendingEmbeddings.length;
-    console.log(`      ✅ ${ingestResult.objectCount} objects | ${ingestResult.pendingEmbeddings.length} pending embeddings`);
-    console.log(`      Timings: ${Object.entries(ingestResult.timings).map(([k, v]) => `${k}=${v}ms`).join(" ")}`);
+    console.log(
+      `      ✅ ${ingestResult.objectCount} objects | ${ingestResult.pendingEmbeddings.length} pending embeddings`,
+    );
+    console.log(
+      `      Timings: ${Object.entries(ingestResult.timings)
+        .map(([k, v]) => `${k}=${v}ms`)
+        .join(" ")}`,
+    );
 
     // Step 3: Embed
     if (doEmbed && ingestResult.pendingEmbeddings.length > 0) {
@@ -246,6 +255,7 @@ async function runTest(
       const t3 = Date.now();
       try {
         await batchEmbedChunk(ingestResult.pendingEmbeddings);
+        markWorksEmbedded([ingestResult.workId]);
         result.embeddingMs = Date.now() - t3;
         console.log(`      ✅ Embedded in ${result.embeddingMs}ms`);
       } catch (err) {
@@ -267,10 +277,7 @@ async function runTest(
 }
 
 /** Test PDF source path: resolvePdfUrl → downloadPdf → verify %PDF magic */
-async function runPdfTest(
-  tc: TestCase,
-  settings: ReturnType<typeof getSettings>,
-): Promise<TestResult> {
+async function runPdfTest(tc: TestCase, settings: ReturnType<typeof getSettings>): Promise<TestResult> {
   const result: TestResult = {
     id: tc.id,
     name: tc.name,
