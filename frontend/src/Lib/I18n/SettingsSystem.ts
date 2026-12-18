@@ -19,7 +19,8 @@ export const settingsSystemStrings = {
     logsEmptyTitle: "暂无日志记录",
     logsEmptyDesc: "当前筛选条件下没有日志条目，可切换日志来源或放宽筛选。",
     logsExported: "已导出诊断日志：{{file}}",
-    logsReported: "已导出 {{file}} 并打开 GitHub Issue 页面。提交前请先查阅文件，确认不含敏感或不宜公开的信息，随后拖入输入框上传。",
+    logsReported:
+      "已导出 {{file}} 并打开 GitHub Issue 页面。提交前请先查阅文件，确认不含敏感或不宜公开的信息，随后拖入输入框上传。",
     aboutTagline: "开源本地科研文献检索与 Deep Research 引擎，深入检索正文与表格，每句结论均可溯源原文。",
     aboutCopyInfo: "复制版本信息",
     aboutInfoCopied: "版本与环境信息已复制",
@@ -37,7 +38,7 @@ export const settingsSystemStrings = {
     aboutUpdateDownloadPage: "前往下载页",
     aboutUpdateCheckFailed: "检查更新失败：{{detail}}",
     aboutUpdateBusy: "后台有研究或入库任务正在运行，请完成后再安装更新",
-    aboutUpdateDockerHint: "容器部署仅检查提示，数据卷保留、表结构自动迁移，更新命令：",
+    aboutUpdateDockerHint: "容器部署仅检查提示，数据卷保留、表结构自动迁移。请在仓库目录执行更新命令：",
     aboutUpdateDockerCmdCopied: "升级命令已复制",
     aboutBuildSection: "版本与运行环境",
     aboutVersion: "版本号",
@@ -69,7 +70,8 @@ export const settingsSystemStrings = {
       "请勿将数据目录放在网络文件夹、网盘或同步盘（如 iCloud、OneDrive、Dropbox）中，以免损坏本地数据库。更改目录不会搬迁或删除原有数据。",
     aboutDataDirEnvLocked: "已由环境变量 CITEMINE_DATA_DIR 指定，无法在此更改。",
     aboutDataDirRemoteLocked: "远程或容器部署模式下不可通过界面更改数据目录。",
-    aboutDataDirCloudDetected: "检测到所选路径位于 {{provider}} 同步目录内，强烈建议改用本地非同步文件夹以免损坏数据库。",
+    aboutDataDirCloudDetected:
+      "检测到所选路径位于 {{provider}} 同步目录内，强烈建议改用本地非同步文件夹以免损坏数据库。",
     aboutDataDirPendingRestart: "下次重启后将使用新目录：{{path}}",
     aboutDataDirRestartNow: "立即重启",
     aboutDataDirRestartHint: "请重启 CiteMine 服务以使新数据目录生效。",
@@ -135,8 +137,10 @@ export const settingsSystemStrings = {
     logsEmptyTitle: "No log entries",
     logsEmptyDesc: "No entries match the current source and filter.",
     logsExported: "Exported diagnostic logs: {{file}}",
-    logsReported: "Exported {{file}} and opened GitHub Issues. Review the file before attaching it to ensure it contains no sensitive information.",
-    aboutTagline: "Open-source local literature search and Deep Research engine — search body text and tables, with every claim traceable to its source.",
+    logsReported:
+      "Exported {{file}} and opened GitHub Issues. Review the file before attaching it to ensure it contains no sensitive information.",
+    aboutTagline:
+      "Open-source local literature search and Deep Research engine — search body text and tables, with every claim traceable to its source.",
     aboutCopyInfo: "Copy version info",
     aboutInfoCopied: "Version and environment info copied",
     aboutPathCopied: "Path copied",
@@ -153,7 +157,8 @@ export const settingsSystemStrings = {
     aboutUpdateDownloadPage: "Open download page",
     aboutUpdateCheckFailed: "Update check failed: {{detail}}",
     aboutUpdateBusy: "Background research or ingestion tasks are still running; wait before updating",
-    aboutUpdateDockerHint: "Container deployments check only; volumes persist and migrations run automatically:",
+    aboutUpdateDockerHint:
+      "Container deployments check only; volumes persist and migrations run automatically. Run in the repository directory:",
     aboutUpdateDockerCmdCopied: "Upgrade command copied",
     aboutBuildSection: "Build & Runtime",
     aboutVersion: "Version",
@@ -185,7 +190,8 @@ export const settingsSystemStrings = {
       "Do not place the data directory in a network share or cloud-synced folder (such as iCloud, OneDrive, or Dropbox), which can corrupt the local database. Existing data stays untouched in the previous folder.",
     aboutDataDirEnvLocked: "Controlled by the CITEMINE_DATA_DIR environment variable and cannot be changed here.",
     aboutDataDirRemoteLocked: "Data directory cannot be changed from the UI in remote or container deployments.",
-    aboutDataDirCloudDetected: "The chosen folder appears to be inside {{provider}}. A local, non-synced folder is strongly recommended to prevent database corruption.",
+    aboutDataDirCloudDetected:
+      "The chosen folder appears to be inside {{provider}}. A local, non-synced folder is strongly recommended to prevent database corruption.",
     aboutDataDirPendingRestart: "New directory will take effect after restart: {{path}}",
     aboutDataDirRestartNow: "Restart now",
     aboutDataDirRestartHint: "Restart the CiteMine service to switch to the new data directory.",
@@ -196,17 +202,20 @@ export const settingsSystemStrings = {
     aboutPathExecPath: "Executable",
     aboutCopyPath: "Copy path",
     aboutPrivacyTitle: "Data & Privacy",
-    aboutPrivacyDesc: "Search and generation requests are sent directly from this device to the model and literature services you configure.",
+    aboutPrivacyDesc:
+      "Search and generation requests are sent directly from this device to the model and literature services you configure.",
     aboutTelemetryLabel: "Help improve CiteMine",
     aboutTelemetryHint:
       "Automatically share basic usage and diagnostic data to help improve product experience. You can turn this off at any time or set CITEMINE_TELEMETRY_DISABLED=1.",
     aboutTelemetryEnvOff: "Disabled by environment variable {{name}}.",
     aboutTelemetryUnconfigured: "Diagnostic reporting is not active in this local build.",
     mcpTitle: "Connect Local AI Assistants (MCP)",
-    mcpDesc: "Write CiteMine's MCP server entry directly into your installed AI assistants. Existing config files are backed up automatically before any edit.",
+    mcpDesc:
+      "Write CiteMine's MCP server entry directly into your installed AI assistants. Existing config files are backed up automatically before any edit.",
     mcpRemoteUnavailable: "One-click MCP setup is not available in remote deployments.",
     mcpContainerUnavailable: "One-click MCP setup is not available in container deployments.",
-    mcpTranslocatedUnavailable: "Move CiteMine.app into your Applications folder and reopen it before running one-click MCP setup.",
+    mcpTranslocatedUnavailable:
+      "Move CiteMine.app into your Applications folder and reopen it before running one-click MCP setup.",
     mcpCopyJson: "Copy standard JSON",
     mcpJsonCopied: "Standard MCP JSON copied",
     mcpConfirmOverwrite: "Confirm overwrite?",
