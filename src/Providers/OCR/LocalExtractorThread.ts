@@ -56,6 +56,7 @@ type JobRequest = Exclude<ExtractorRequest, { kind: "stop" }>;
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 interface PendingJob {
+  worker: Worker;
   settle: (response: JobResponse) => void;
   fail: (error: Error) => void;
   /** Writes a log line in the context (request, query) of the call that started the job. */
@@ -71,10 +72,37 @@ let thread: Worker | null = null;
 let warmedThread: Worker | null = null;
 const pending = new Map<number, PendingJob>();
 let nextJobId = 1;
-let lastNativeOp = "idle";
+const lastNativeOpByWorker = new WeakMap<Worker, string>();
 let watchdogTimer: NodeJS.Timeout | null = null;
 const intentionalStops = new WeakSet<Worker>();
 const reportedThreadErrors = new WeakSet<Worker>();
+
+function getNativeOp(worker: Worker | null): string {
+  return worker != null ? (lastNativeOpByWorker.get(worker) ?? "idle") : "idle";
+}
+
+function hasPendingJobs(worker: Worker): boolean {
+  for (const job of pending.values()) {
+    if (job.worker === worker) return true;
+  }
+  return false;
+}
+
+function pendingCountFor(worker: Worker): number {
+  let count = 0;
+  for (const job of pending.values()) {
+    if (job.worker === worker) count++;
+  }
+  return count;
+}
+
+function pendingIdsFor(worker: Worker): number[] {
+  const ids: number[] = [];
+  for (const [id, job] of pending.entries()) {
+    if (job.worker === worker) ids.push(id);
+  }
+  return ids;
+}
 
 function clearWatchdog(): void {
   if (watchdogTimer != null) {
@@ -84,15 +112,17 @@ function clearWatchdog(): void {
 }
 
 function armWatchdog(worker: Worker, timeoutMs: number): void {
+  if (thread !== worker) return;
   clearWatchdog();
   watchdogTimer = setTimeout(() => {
     watchdogTimer = null;
-    if (thread !== worker || intentionalStops.has(worker) || pending.size === 0) return;
+    if (thread !== worker || intentionalStops.has(worker) || !hasPendingJobs(worker)) return;
+    const nativeOp = getNativeOp(worker);
     const err = new TimeoutError(
-      `Local extraction worker stalled during ${lastNativeOp} for ${timeoutMs}ms`,
+      `Local extraction worker stalled during ${nativeOp} for ${timeoutMs}ms`,
       "local_docling",
     );
-    log.error({ module: "LocalExtractor", lastNativeOp, timeoutMs }, err.message);
+    log.error({ module: "LocalExtractor", lastNativeOp: nativeOp, timeoutMs }, err.message);
     reportExtractorThreadFailure(worker, "watchdog_timeout", err);
     failAll(worker, err);
     void worker.terminate();
@@ -103,21 +133,22 @@ function armWatchdog(worker: Worker, timeoutMs: number): void {
 function reportExtractorThreadFailure(worker: Worker, kind: string, err: Error, exitCode?: number): void {
   if (intentionalStops.has(worker) || reportedThreadErrors.has(worker)) return;
   reportedThreadErrors.add(worker);
+  const nativeOp = getNativeOp(worker);
   captureError(err, {
     area: "native:local_extractor_thread",
     tags: {
       native_thread: "local_extractor",
-      last_native_op: lastNativeOp,
+      last_native_op: nativeOp,
       ...(exitCode != null && { exit_code: String(exitCode) }),
     },
-    contexts: { native: { pendingJobs: pending.size, lastNativeOp, kind } },
+    contexts: { native: { pendingJobs: pendingCountFor(worker), lastNativeOp: nativeOp, kind } },
   });
   track("native_worker_error", {
     worker: "local_extractor",
     kind,
     error_kind: errorKind(err),
     exit_code: exitCode ?? null,
-    last_native_op: lastNativeOp,
+    last_native_op: nativeOp,
   });
 }
 
@@ -161,16 +192,17 @@ export function prewarmLocalExtractor(): void {
         { module: "LocalExtractor", err: error },
         "Loading local extraction models ahead failed; the first PDF loads them",
       );
-      if (warmedThread === thread) warmedThread = null;
+      if (warmedThread === warmWorker) warmedThread = null;
+      const nativeOp = getNativeOp(warmWorker);
       captureError(error, {
         area: "native:local_extractor_warmup",
-        tags: { native_thread: "local_extractor", last_native_op: lastNativeOp },
+        tags: { native_thread: "local_extractor", last_native_op: nativeOp },
       });
       track("native_worker_error", {
         worker: "local_extractor",
         kind: "warmup_failed",
         error_kind: errorKind(error),
-        last_native_op: lastNativeOp,
+        last_native_op: nativeOp,
       });
     },
   );
@@ -210,13 +242,14 @@ export async function stopLocalExtractor(): Promise<void> {
   clearWatchdog();
   const running = thread;
   thread = null;
-  lastNativeOp = "idle";
+  if (warmedThread === running) warmedThread = null;
   setNativeOpTag("idle");
   if (running != null) {
     intentionalStops.add(running);
-    if (pending.size > 0) {
-      for (const id of pending.keys()) running.postMessage({ kind: "stop", id } satisfies ExtractorRequest);
-      await waitUntil(() => pending.size === 0, 300);
+    const runningIds = pendingIdsFor(running);
+    if (runningIds.length > 0) {
+      for (const id of runningIds) running.postMessage({ kind: "stop", id } satisfies ExtractorRequest);
+      await waitUntil(() => !hasPendingJobs(running), 300);
     }
     await running.terminate();
   }
@@ -226,7 +259,7 @@ function runJob(job: DistributiveOmit<JobRequest, "id">, signal?: AbortSignal): 
   const worker = (thread ??= startThread());
   const id = nextJobId++;
   const startOp = `ocr:${job.kind}`;
-  lastNativeOp = startOp;
+  lastNativeOpByWorker.set(worker, startOp);
   const pathExtra =
     job.kind === "extract" || job.kind === "leading_text"
       ? (() => {
@@ -243,14 +276,17 @@ function runJob(job: DistributiveOmit<JobRequest, "id">, signal?: AbortSignal): 
     const done = (): void => {
       signal?.removeEventListener("abort", onStop);
       pending.delete(id);
-      if (pending.size === 0) {
-        clearWatchdog();
+      if (!hasPendingJobs(worker)) {
         worker.unref();
-        lastNativeOp = "idle";
-        setNativeOpTag("idle");
+        if (thread === worker) {
+          clearWatchdog();
+          lastNativeOpByWorker.set(worker, "idle");
+          setNativeOpTag("idle");
+        }
       }
     };
     pending.set(id, {
+      worker,
       settle: (response) => {
         done();
         if (response.kind !== "error") return resolve(response);
@@ -295,16 +331,24 @@ function startThread(): Worker {
   worker.on("message", (value: unknown) => {
     try {
       const message = extractorResponseSchema.parse(value);
-      if (message.kind === "log") writeThreadLog(message.line);
-      else if (message.kind === "system") reportLocalExtractionSystem(message.info);
-      else if (message.kind === "native_op") {
-        lastNativeOp = message.op;
-        if (pending.size > 0) armWatchdog(worker, message.op === "ocr:init" ? WARMUP_STALL_MS : EXTRACTION_STALL_MS);
+      if (message.kind === "log") {
+        writeThreadLog(message.line);
+      } else if (message.kind === "system") {
+        if (thread === worker) reportLocalExtractionSystem(message.info);
+      } else if (message.kind === "native_op") {
+        if (thread !== worker) return;
+        lastNativeOpByWorker.set(worker, message.op);
+        if (hasPendingJobs(worker)) {
+          armWatchdog(worker, message.op === "ocr:init" ? WARMUP_STALL_MS : EXTRACTION_STALL_MS);
+        }
         setNativeOpTag(message.op, {
           ...(message.page != null && { native_page: String(message.page) }),
           ...(message.totalPages != null && { native_total_pages: String(message.totalPages) }),
         });
-      } else pending.get(message.id)?.settle(message);
+      } else {
+        const job = pending.get(message.id);
+        if (job != null && job.worker === worker) job.settle(message);
+      }
     } catch (error) {
       broken(error);
     }
@@ -327,8 +371,14 @@ function failAll(worker: Worker, error: Error): void {
   if (thread === worker) {
     thread = null;
     clearWatchdog();
+    setNativeOpTag("idle");
   }
-  for (const job of [...pending.values()]) job.fail(error);
+  if (warmedThread === worker) {
+    warmedThread = null;
+  }
+  for (const job of [...pending.values()]) {
+    if (job.worker === worker) job.fail(error);
+  }
 }
 
 function createWorker(): Worker {
