@@ -5,13 +5,15 @@ import { domainReferenceSchema } from "@/Types/DomainReference";
 import { paperMentionsSchema } from "@/Types/Library";
 
 /** POST /api/queries/:id/followups — a follow-up question on a finished quick search or Deep Research run. */
-export const followUpBodySchema = z.object({
-  question: z.string().trim().min(1).max(4000).transform(collapseRepeatedPaste),
-  /** Text the user selected in the answer or report and attached to the question. */
-  quote: z.string().trim().min(1).max(8000).optional(),
-  /** Papers the question cites with @; the turn reads them before it searches further. */
-  mentions: paperMentionsSchema.default([]),
-});
+export const followUpBodySchema = z
+  .object({
+    question: z.string().trim().min(1).max(4000).transform(collapseRepeatedPaste),
+    /** Text the user selected in the answer or report and attached to the question. */
+    quote: z.string().trim().min(1).max(8000).optional(),
+    /** Papers the question cites with @; the turn reads them before it searches further. */
+    mentions: paperMentionsSchema.default([]),
+  })
+  .strict();
 export type FollowUpBody = z.infer<typeof followUpBodySchema>;
 
 export const followUpStatusSchema = z.enum(["running", "done", "error", "cancelled"]);

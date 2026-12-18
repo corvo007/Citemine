@@ -26,12 +26,14 @@ export const SEARCH_SOURCES_DESCRIPTION =
 export const SEARCH_ONLINE_DEFAULT_RESULTS = 12;
 export const SEARCH_ONLINE_MAX_RESULTS = 50;
 
-export const mcpSearchOnlineSchema = z.object({
-  queries: z.array(z.string()).min(1).max(3),
-  maxResults: z.number().int().positive().max(SEARCH_ONLINE_MAX_RESULTS).default(SEARCH_ONLINE_DEFAULT_RESULTS),
-  sources: z.array(searchSourceSchema).optional(),
-  filters: queryFiltersSchema.optional(),
-});
+export const mcpSearchOnlineSchema = z
+  .object({
+    queries: z.array(z.string()).min(1).max(3),
+    maxResults: z.number().int().positive().max(SEARCH_ONLINE_MAX_RESULTS).default(SEARCH_ONLINE_DEFAULT_RESULTS),
+    sources: z.array(searchSourceSchema).optional(),
+    filters: queryFiltersSchema.strict().optional(),
+  })
+  .strict();
 export type McpSearchOnlineInput = z.infer<typeof mcpSearchOnlineSchema>;
 
 export const mcpGetReferencesSchema = z.object({
@@ -40,25 +42,29 @@ export const mcpGetReferencesSchema = z.object({
   limit: z.number().int().positive().max(100).default(20),
 });
 
-export const mcpIngestPapersSchema = z.object({
-  candidateIds: z.array(z.string().min(1)).min(1).max(3),
-  libraryId: libraryTargetSchema,
-});
+export const mcpIngestPapersSchema = z
+  .object({
+    candidateIds: z.array(z.string().min(1)).min(1).max(3),
+    libraryId: libraryTargetSchema,
+  })
+  .strict();
 export type McpIngestPapersInput = z.infer<typeof mcpIngestPapersSchema>;
 
 // ── Retrieval ──
 
-export const mcpSearchLibrarySchema = z.object({
-  query: z.string().min(1),
-  paperIds: z.array(z.string()).optional(),
-  topK: z.number().int().positive().default(10),
-  /** Passages from any one paper; two spreads a page across papers (11-07), a caller may ask for more. */
-  maxPerPaper: z.number().int().positive().default(2),
-  filters: queryFiltersSchema.optional(),
-  libraryId: z.string().optional(),
-  /** Only passages in which the classifier labelled a sentence with one of these functions. */
-  sentenceFunctions: z.array(filterableDiscourseFunctionSchema).min(1).optional(),
-});
+export const mcpSearchLibrarySchema = z
+  .object({
+    query: z.string().min(1),
+    paperIds: z.array(z.string()).optional(),
+    topK: z.number().int().positive().default(10),
+    /** Passages from any one paper; two spreads a page across papers (11-07), a caller may ask for more. */
+    maxPerPaper: z.number().int().positive().default(2),
+    filters: queryFiltersSchema.strict().optional(),
+    libraryId: z.string().optional(),
+    /** Only passages in which the classifier labelled a sentence with one of these functions. */
+    sentenceFunctions: z.array(filterableDiscourseFunctionSchema).min(1).optional(),
+  })
+  .strict();
 
 export const mcpReadPaperSchema = z
   .object({
@@ -67,6 +73,7 @@ export const mcpReadPaperSchema = z
     endChunk: z.number().int().min(0),
     libraryId: z.string().optional(),
   })
+  .strict()
   .refine((v) => v.endChunk >= v.startChunk && v.endChunk - v.startChunk + 1 <= 5, {
     message: "endChunk must be ≥ startChunk and the range must be ≤ 5 chunks",
   });

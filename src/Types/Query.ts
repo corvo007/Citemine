@@ -94,31 +94,33 @@ export type LiteraturePreference = z.infer<typeof literaturePreferenceSchema>;
 export const MAX_QUERY_QUESTION_CHARS = 50_000;
 
 /** POST /api/queries body */
-export const queryBodySchema = z.object({
-  question: z.string().trim().min(1).max(MAX_QUERY_QUESTION_CHARS).transform(collapseRepeatedPaste),
-  searchMode: searchModeSchema.default("local"),
-  /** Library to search; omitted or null searches every library. Not for deep_research, which collects its own. */
-  libraryId: z.string().min(1).nullable().optional(),
-  /**
-   * Where an online/hybrid search over every library puts the papers it fetches; required there. A search of
-   * one library puts them in that library, so a different target is refused.
-   */
-  ingestLibraryId: z.string().min(1).optional(),
-  filters: queryFiltersSchema.optional(),
-  customPrompt: z.string().trim().min(1).optional(),
-  /** List mode: return evidence only, skip LLM answer generation.
-   *  Only applies to local/online/hybrid modes — ignored for deep_research. */
-  listOnly: z.boolean().default(false),
-  /** Which papers an online search favors; also how the answer opens. Ignored for deep_research. */
-  preference: literaturePreferenceSchema.default("balanced"),
-  /**
-   * Papers the question cites with @. A quick search always brings their passages into its candidates
-   * and still searches as usual; Deep Research reads them first.
-   */
-  mentions: paperMentionsSchema.default([]),
-  /** Dev: skip dedup check, re-acquire even if work already exists (end-to-end benchmarking). */
-  fresh: z.boolean().default(false),
-});
+export const queryBodySchema = z
+  .object({
+    question: z.string().trim().min(1).max(MAX_QUERY_QUESTION_CHARS).transform(collapseRepeatedPaste),
+    searchMode: searchModeSchema.default("local"),
+    /** Library to search; omitted or null searches every library. Not for deep_research, which collects its own. */
+    libraryId: z.string().min(1).nullable().optional(),
+    /**
+     * Where an online/hybrid search over every library puts the papers it fetches; required there. A search of
+     * one library puts them in that library, so a different target is refused.
+     */
+    ingestLibraryId: z.string().min(1).optional(),
+    filters: queryFiltersSchema.strict().optional(),
+    customPrompt: z.string().trim().min(1).optional(),
+    /** List mode: return evidence only, skip LLM answer generation.
+     *  Only applies to local/online/hybrid modes — ignored for deep_research. */
+    listOnly: z.boolean().default(false),
+    /** Which papers an online search favors; also how the answer opens. Ignored for deep_research. */
+    preference: literaturePreferenceSchema.default("balanced"),
+    /**
+     * Papers the question cites with @. A quick search always brings their passages into its candidates
+     * and still searches as usual; Deep Research reads them first.
+     */
+    mentions: paperMentionsSchema.default([]),
+    /** Dev: skip dedup check, re-acquire even if work already exists (end-to-end benchmarking). */
+    fresh: z.boolean().default(false),
+  })
+  .strict();
 export type QueryBody = z.infer<typeof queryBodySchema>;
 
 // --- Query Plan ---
@@ -394,9 +396,11 @@ export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 /** POST /api/queries/:id/explain — On-demand Stage 2 rationale generation for unread or unexplained passages. */
 export const explainQueryScopeSchema = z.enum(["unread", "missing"]);
 export type ExplainQueryScope = z.infer<typeof explainQueryScopeSchema>;
-export const explainQueryBodySchema = z.object({
-  scope: explainQueryScopeSchema.default("unread"),
-});
+export const explainQueryBodySchema = z
+  .object({
+    scope: explainQueryScopeSchema.default("unread"),
+  })
+  .strict();
 export type ExplainQueryBody = z.infer<typeof explainQueryBodySchema>;
 
 // --- Progress Event ---

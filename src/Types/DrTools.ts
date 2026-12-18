@@ -160,10 +160,12 @@ export const askUserResponseSchema = z.object({
 export type AskUserResponse = z.infer<typeof askUserResponseSchema>;
 
 /** POST /api/queries/:id/respond body */
-export const respondBodySchema = z.object({
-  interactionId: z.string().min(1),
-  response: askUserResponseSchema,
-});
+export const respondBodySchema = z
+  .object({
+    interactionId: z.string().min(1),
+    response: askUserResponseSchema,
+  })
+  .strict();
 export type RespondBody = z.infer<typeof respondBodySchema>;
 
 // ── Reviewer issues and revision dispositions ──────────────────
