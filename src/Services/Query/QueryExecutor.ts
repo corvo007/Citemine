@@ -133,6 +133,7 @@ export async function executeQuery(
       ctx.tracer.nameTid(PID.PIPELINE, 1, "main");
       ctx.tracer.nameTid(PID.PIPELINE, 2, "early_ann");
       ctx.tracer.nameTid(PID.PIPELINE, 3, "early_fts");
+      ctx.tracer.nameTid(PID.PIPELINE, 4, "expanded_ann");
       ctx.tracer.event("pipeline_mode", { attrs: { searchMode } });
       if (ftsOnly) {
         ctx.progress.stage("degradation", "progress", {
@@ -178,22 +179,31 @@ export async function executeQuery(
       if (searchMode !== "online") {
         if (!ftsOnly) {
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
-          earlyAnnPromise = annSearch([searchQuestion], limit, scopeIds, signal, ctx.tracer).catch((err) => {
-            if (signal != null && signal.aborted) return [] as CandidateEvidence[];
-            if (err instanceof ConflictError) {
-              earlyAnnFailure = err;
-              return [];
-            }
-            const reason = errorText(err);
-            log.warn({ module: "Retrieval" }, `Early ANN failed: ${reason}`);
-            earlyAnnSpan?.setStatus("degraded");
-            notifyDegradation({
-              code: "vector_search_failed",
-              message: "Early ANN search failed, using FTS-only results",
-              error: reason,
+          earlyAnnPromise = annSearch([searchQuestion], limit, scopeIds, signal, ctx.tracer)
+            .then((results) => {
+              earlyAnnSpan?.setAttr("resultCount", results.length);
+              return results;
+            })
+            .catch((err) => {
+              if (signal != null && signal.aborted) return [] as CandidateEvidence[];
+              if (err instanceof ConflictError) {
+                earlyAnnFailure = err;
+                earlyAnnSpan?.setStatus("error");
+                return [];
+              }
+              const reason = errorText(err);
+              log.warn({ module: "Retrieval" }, `Early ANN failed: ${reason}`);
+              earlyAnnSpan?.setStatus("degraded");
+              notifyDegradation({
+                code: "vector_search_failed",
+                message: "Early ANN search failed, using FTS-only results",
+                error: reason,
+              });
+              return [] as CandidateEvidence[];
+            })
+            .finally(() => {
+              earlyAnnSpan?.end();
             });
-            return [] as CandidateEvidence[];
-          });
         }
         {
           const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 3 });
@@ -253,33 +263,16 @@ export async function executeQuery(
         progress.step = "retrieval";
         ctx.startTimer("retrieval");
 
-        let earlyAnn: CandidateEvidence[];
-        const waitSpan =
-          earlyAnnPromise !== null
-            ? ctx.tracer.startSpan("wait_for_early_ann", { kind: "chain", pid: PID.PIPELINE, tid: 1 })
-            : null;
-        try {
-          earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
-          if (earlyAnnFailure !== null) throw earlyAnnFailure;
-          earlyAnnSpan?.setAttr("resultCount", earlyAnn.length);
-        } catch (err) {
-          earlyAnnSpan?.setStatus("error");
-          throw err;
-        } finally {
-          waitSpan?.end();
-          earlyAnnSpan?.end();
-        }
-        ctx.checkAbort();
+        if (earlyAnnFailure !== null) throw earlyAnnFailure;
         const lexicalVariants = uniqueQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])]);
         const concepts = localConceptGroups(plan);
         // The early route has no concept constraint, so identical text with concepts is a distinct query.
         const expandedFtsQueries =
           concepts.length > 0 ? lexicalVariants : unseenQueryTexts(lexicalVariants, [searchQuestion]);
         const { ftsWeight, annWeight } = retrievalConfig;
-        const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
-        const weights: number[] = [ftsWeight, annWeight];
 
-        // Start batched expanded ANN before synchronous FTS queries so remote embedding overlaps SQLite FTS.
+        // Start batched expanded ANN immediately after planning — before awaiting early ANN and
+        // before synchronous FTS — so both remote embedding calls overlap with each other and SQLite FTS.
         let exAnnSpan: SpanHandle | null = null;
         let expandedAnnPromise: Promise<CandidateEvidence[][]> | null = null;
         let expandedAnnFailure: Error | null = null;
@@ -292,17 +285,25 @@ export async function executeQuery(
             exAnnSpan = ctx.tracer.startSpan("expanded_ann", {
               kind: "retriever",
               pid: PID.PIPELINE,
-              tid: 2,
+              tid: 4,
               attrs: { queryCount: expandedAnnQueries.length },
             });
-            expandedAnnPromise = annSearchRoutes(expandedAnnQueries, limit, scopeIds, signal, ctx.tracer).catch(
-              (err) => {
+            expandedAnnPromise = annSearchRoutes(expandedAnnQueries, limit, scopeIds, signal, ctx.tracer)
+              .then((routes) => {
+                exAnnSpan?.setAttr(
+                  "resultCount",
+                  routes.reduce((total, route) => total + route.length, 0),
+                );
+                return routes;
+              })
+              .catch((err) => {
                 if (
                   err instanceof ConflictError ||
                   signal?.aborted === true ||
                   (err instanceof Error && err.name === "AbortError")
                 ) {
                   expandedAnnFailure = err instanceof Error ? err : new Error(String(err));
+                  exAnnSpan?.setStatus("error");
                   return [] as CandidateEvidence[][];
                 }
                 log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
@@ -312,11 +313,14 @@ export async function executeQuery(
                   message: "Expanded vector search skipped; results use the remaining retrieval routes.",
                 });
                 return [] as CandidateEvidence[][];
-              },
-            );
+              })
+              .finally(() => {
+                exAnnSpan?.end();
+              });
           }
         }
 
+        let expandedFtsRoutes: CandidateEvidence[][] = [];
         const exFtsSpan = ctx.tracer.startSpan("expanded_fts", {
           kind: "retriever",
           pid: PID.PIPELINE,
@@ -324,14 +328,12 @@ export async function executeQuery(
           attrs: { queryCount: expandedFtsQueries.length },
         });
         try {
-          const expandedFtsRoutes = expandedFtsQueries.map((query) => ftsSearch([query], limit, scopeIds, concepts));
+          expandedFtsRoutes = expandedFtsQueries.map((query) => ftsSearch([query], limit, scopeIds, concepts));
           ctx.checkAbort();
           exFtsSpan.setAttr(
             "resultCount",
             expandedFtsRoutes.reduce((total, route) => total + route.length, 0),
           );
-          lists.push(...expandedFtsRoutes);
-          weights.push(...expandedFtsRoutes.map(() => ftsWeight));
         } catch (err) {
           exFtsSpan.setStatus("error");
           exAnnSpan?.end();
@@ -342,34 +344,40 @@ export async function executeQuery(
 
         // Concept-only FTS: separate retrieval path for cross-language recall. Each concept
         // accepts English or aligned source-language terms, so either language can match.
+        let entityFts: CandidateEvidence[] = [];
         if (concepts.length > 0) {
           const entSpan = ctx.tracer.startSpan("entity_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
-          const entityFts = ftsEntitySearch(concepts, limit, scopeIds);
+          entityFts = ftsEntitySearch(concepts, limit, scopeIds);
           entSpan.setAttr("resultCount", entityFts.length);
           entSpan.end();
-          if (entityFts.length > 0) {
-            lists.push(entityFts);
-            weights.push(ftsWeight);
+        }
+
+        let earlyAnn: CandidateEvidence[] = [];
+        let expandedAnnRoutes: CandidateEvidence[][] = [];
+        if (earlyAnnPromise !== null || expandedAnnPromise !== null) {
+          const waitSpan = ctx.tracer.startSpan("wait_for_ann", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
+          try {
+            [earlyAnn, expandedAnnRoutes] = await Promise.all([
+              earlyAnnPromise ?? Promise.resolve<CandidateEvidence[]>([]),
+              expandedAnnPromise ?? Promise.resolve<CandidateEvidence[][]>([]),
+            ]);
+            if (earlyAnnFailure !== null) throw earlyAnnFailure;
+            if (expandedAnnFailure !== null) throw expandedAnnFailure;
+            ctx.checkAbort();
+          } finally {
+            waitSpan.end();
           }
         }
 
-        if (expandedAnnPromise != null) {
-          try {
-            const expandedAnnRoutes = await expandedAnnPromise;
-            if (expandedAnnFailure != null) throw expandedAnnFailure;
-            ctx.checkAbort();
-            exAnnSpan?.setAttr(
-              "resultCount",
-              expandedAnnRoutes.reduce((total, route) => total + route.length, 0),
-            );
-            lists.push(...expandedAnnRoutes);
-            weights.push(...expandedAnnRoutes.map(() => annWeight));
-          } catch (err) {
-            exAnnSpan?.setStatus("error");
-            throw err;
-          } finally {
-            exAnnSpan?.end();
-          }
+        const lists: CandidateEvidence[][] = [earlyFts, earlyAnn, ...expandedFtsRoutes];
+        const weights: number[] = [ftsWeight, annWeight, ...expandedFtsRoutes.map(() => ftsWeight)];
+        if (entityFts.length > 0) {
+          lists.push(entityFts);
+          weights.push(ftsWeight);
+        }
+        if (expandedAnnRoutes.length > 0) {
+          lists.push(...expandedAnnRoutes);
+          weights.push(...expandedAnnRoutes.map(() => annWeight));
         }
 
         const fused = rrfFuse(lists.map(uniqueRouteCandidates), retrievalConfig.rrfK, weights);
