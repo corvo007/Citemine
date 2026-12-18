@@ -120,6 +120,10 @@ queriesRoute.post(
       listOnly,
       body.mentions,
       body.preference,
+      {
+        filters: body.filters,
+        customPrompt: body.searchMode !== "deep_research" ? body.customPrompt : undefined,
+      },
     );
 
     const run = (write: SseWriter, signal: AbortSignal) =>
@@ -365,15 +369,15 @@ queriesRoute.post(
 );
 
 /**
- * POST /api/queries/:id/regenerate — Run a quick search again in place: same question, mode and scope,
- * same id. Its evidence, answer and follow-ups are replaced (the follow-ups were asked on the old answer).
+ * POST /api/queries/:id/regenerate — Run a quick search again in place: same question, mode, scope,
+ * filters and answer instructions, same id. Its evidence, answer and follow-ups are replaced (the follow-ups were asked on the old answer).
  * The response is an SSE observer, as for POST /.
  */
 queriesRoute.post(
   "/:id/regenerate",
   describeRoute({
     tags: ["Queries"],
-    summary: "原地重新生成快搜（同一问题、模式与范围），清除原证据、回答与追问",
+    summary: "原地重新生成快搜（同一问题、模式、范围、筛选条件与回答指示），清除原证据、回答与追问",
     responses: {
       200: { description: "SSE event stream", content: { "text/event-stream": {} } },
       400: { description: "Deep Research 不支持，或查询仍在运行" },
@@ -405,14 +409,16 @@ queriesRoute.post(
     clearFeedback(queryId);
     const scope = query.libraryScope === "all" ? "all" : undefined;
     // The question is unchanged, so a named run keeps its title; one from before titles is named now.
+    // It runs with the request's own filters and answer instructions; `fresh` (a benchmarking switch that
+    // re-acquires stored papers) is not kept: a rerun reuses what the first run ingested.
     const regenerate = (write: SseWriter, signal: AbortSignal) => {
       const run = () =>
         executeQuery(
           queryId,
           query.question,
           searchMode,
-          undefined,
-          undefined,
+          query.filters,
+          query.customPrompt,
           write,
           query.libraryId,
           signal,

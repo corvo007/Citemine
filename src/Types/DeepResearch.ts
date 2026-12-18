@@ -8,7 +8,7 @@ import {
 } from "@/Types/Domain";
 import { databaseEvidenceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
-import { queryDomainSchema } from "@/Types/Query";
+import { queryDomainSchema, sourceQualityTierSchema } from "@/Types/Query";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
 import { MAX_BOXES_PER_REPORT } from "@/Lib/Report/CalloutBoxes";
 
@@ -573,9 +573,10 @@ export const researchTaskSchema = z.object({
   searchQueries: z.array(z.string()),
   preferredDatabases: z.array(z.string()).optional(),
   /** Shown to the researcher, who passes it to its searches as filters.minSourceQuality. */
-  minQualityTier: z
-    .number()
+  // A tier outside 1-4 is dropped, not a reason to lose the whole decomposition the model wrote.
+  minQualityTier: sourceQualityTierSchema
     .optional()
+    .catch(undefined)
     .describe("Lowest journal quality tier the evidence should come from: 1 top, 2 high, 3 medium, 4 low"),
   /** Verification-target IDs explicitly covered by this task during re-decomposition. */
   coversVerificationTargets: z.array(z.string()).optional(),

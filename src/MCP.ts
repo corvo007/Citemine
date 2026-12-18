@@ -20,7 +20,7 @@ import { CITEMINE_VERSION } from "@/Lib/Server/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import { libraryNameSchema } from "@/Types/Library";
 import type { LibraryListResponse, PaperReadResponse, RemovePaperResponse } from "@/Types/Api";
-import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
+import { paperTypeSchema, sciQuartileSchema, sourceQualityTierSchema } from "@/Types/Query";
 import { filterableDiscourseFunctionSchema } from "@/Types/Discourse";
 import {
   SEARCH_ONLINE_DEFAULT_RESULTS,
@@ -144,7 +144,9 @@ server.tool(
           .optional()
           .describe("ISO 639-1 language codes (e.g. 'en', 'zh', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'ru', 'it')"),
         excludeRetracted: z.boolean().optional().describe("Exclude retracted papers"),
-        minSourceQuality: z.number().optional().describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
+        minSourceQuality: sourceQualityTierSchema
+          .optional()
+          .describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
         minImpactFactor: z.number().optional().describe("Minimum journal Impact Factor"),
         maxSciQuartile: sciQuartileSchema.optional().describe("Max SCI quartile to include (e.g. 'Q2' includes Q1+Q2)"),
         excludeWarned: z.boolean().optional().describe("Exclude journals flagged by CAS warning list"),
@@ -273,7 +275,9 @@ server.tool(
           .optional()
           .describe("ISO 639-1 language codes (e.g. 'en', 'zh', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'ru', 'it')"),
         excludeRetracted: z.boolean().optional().describe("Exclude retracted papers"),
-        minSourceQuality: z.number().optional().describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
+        minSourceQuality: sourceQualityTierSchema
+          .optional()
+          .describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
         minImpactFactor: z.number().optional().describe("Minimum journal Impact Factor"),
         maxSciQuartile: sciQuartileSchema.optional().describe("Max SCI quartile (e.g. 'Q2' includes Q1+Q2)"),
         excludeWarned: z.boolean().optional().describe("Exclude journals flagged by CAS warning list"),

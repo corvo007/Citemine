@@ -200,6 +200,10 @@ export const queries = sqliteTable(
       .default("balanced"),
     /** JSON PaperMention[]: papers the question cites with @ (a rerun cites them again). */
     mentions: text("mentions").notNull().default("[]"),
+    /** JSON QueryFilters the request gave, whole (a rerun applies them again); null when it gave none. */
+    filters: text("filters"),
+    /** The request's own answer instructions (a rerun keeps them); null when it gave none. */
+    customPrompt: text("custom_prompt"),
     /** List-only: JSON EvidenceConcepts, the planner's retrieval concepts the passages are checked against. */
     concepts: text("concepts"),
     /** List-only: JSON question aspects the passages' rationales name. */
@@ -248,20 +252,6 @@ export const queryGroupMembers = sqliteTable(
   },
   (table) => [index("idx_query_group_members_group_query").on(table.groupId, table.queryId)],
 );
-
-export const queryFilters = sqliteTable("query_filters", {
-  queryId: text("query_id")
-    .primaryKey()
-    .references(() => queries.id, { onDelete: "cascade" }),
-  minYear: integer("min_year"),
-  maxYear: integer("max_year"),
-  minCitationCount: integer("min_citation_count"),
-  minSourceQuality: integer("min_source_quality"),
-  minImpactFactor: real("min_impact_factor"),
-  maxSciQuartile: text("max_sci_quartile"),
-  excludeWarned: integer("exclude_warned").default(0),
-  excludeRetracted: integer("exclude_retracted").default(0),
-});
 
 export const contexts = sqliteTable(
   "contexts",
