@@ -1,6 +1,12 @@
 import { extractMarkdownH2s } from "@/Lib/Report/MarkdownHeadings";
 import { stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
-import { canonicalCitationRegex } from "@/Lib/Report/CitationRepair";
+import {
+  canonicalCitationRegex,
+  hasCitationTag,
+  hasShortCitationTag,
+  SHORT_TAG_BRACKET_SOURCE,
+} from "@/Lib/Report/CitationRepair";
+import { stripFencedCode } from "@/Lib/Report/MarkdownCode";
 
 export const MAX_BOXES_PER_REPORT = 3;
 export const MAX_BOXES_PER_SECTION = 1;
@@ -15,7 +21,6 @@ export interface CalloutBox {
   body: string;
 }
 
-const SHORT_TAG = /\[E\d+\]/u;
 const CJK_CHAR = /[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/gu;
 
 /** Matches `> **专栏 1. 标题**`, `> **专栏 N. 标题**`, `> **Box 1: Title**`, `> **专栏：标题**`, or `> **Box 1.** Title`. */
@@ -31,13 +36,9 @@ function parseBoxHeader(line: string): { prefix: "专栏" | "Box"; number: strin
   return title.length > 0 ? { prefix, number, title } : null;
 }
 
-function stripCodeFences(text: string): string {
-  return text.replace(/```[\s\S]*?```/gu, "");
-}
-
 /** Extract callout boxes (`> **专栏 N. ...**` / `> **Box N. ...**`) outside fenced code blocks. */
 export function extractBoxes(text: string): CalloutBox[] {
-  const clean = stripCodeFences(text);
+  const clean = stripFencedCode(text);
   const lines = clean.split("\n");
   const boxes: CalloutBox[] = [];
   let i = 0;
@@ -94,11 +95,11 @@ export function boxRuleIssue(
     if (/^\s*#{1,6}\s+/mu.test(box.body)) {
       return `the callout box "${box.title}" contains a Markdown # heading. Keep only concise prose, bold labels, or 3-5 bullet items inside the box`;
     }
-    const hasCitation = SHORT_TAG.test(box.body) || (allowCanonical && canonicalCitationRegex().test(box.body));
+    const hasCitation = allowCanonical ? hasCitationTag(box.body) : hasShortCitationTag(box.body);
     if (!hasCitation) {
       return `the callout box "${box.title}" carries no [E#] citation. Cite the sources of factual definitions, boundaries, or criteria inside the box`;
     }
-    let stripped = box.body.replace(/\[E\d+\]/gu, " ");
+    let stripped = box.body.replace(new RegExp(SHORT_TAG_BRACKET_SOURCE, "gu"), " ");
     if (allowCanonical) stripped = stripped.replace(canonicalCitationRegex(), " ");
     const cjkCount = stripped.match(CJK_CHAR)?.length ?? 0;
     const wordCount = stripped
@@ -120,7 +121,7 @@ export function boxRuleIssue(
  * because boxes are renumbered across the report at assembly.
  */
 export function inlineBoxNumberIssue(text: string): string | null {
-  const clean = stripCodeFences(text);
+  const clean = stripFencedCode(text);
   for (const line of clean.split("\n")) {
     const trimmed = line.trim();
     if (trimmed.startsWith("|") && trimmed.endsWith("|")) continue;
