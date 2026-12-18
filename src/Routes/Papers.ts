@@ -617,8 +617,8 @@ papersRoute.get(
       c,
       (write) => {
         observerWrite = write;
-        // attachObserver handles both running (attach + ring buffer replay)
-        // and completed tasks (sends "done" directly)
+        // attachObserver handles both running (compacted replay + live attach)
+        // and completed tasks (replays compacted log then sends "done")
         attachObserver(taskId, write);
       },
       () => {

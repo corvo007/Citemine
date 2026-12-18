@@ -29,7 +29,7 @@ POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快�
 长任务（查询、DR、论文导入、Zotero）通过 `Lib/TaskRegistry.ts` 在后台运行，不绑定 SSE 连接。SSE 只是观察者，断开不取消任务。
 
 - **创建**：`startBackgroundTask(taskId, executor)` → 返回 AbortSignal
-- **观察**：`attachObserver(taskId, write)` → 回放 ring buffer + 附加为实时观察者
+- **观察**：`attachObserver(taskId, write)` → 回放压缩事件日志 + 附加为实时观察者
 - **取消**：`cancelTask(taskId)` → 唯一取消方式
 - **重连**：各 Route 的 `GET /:id/stream` → 从 DB 回放 + 附加观察者
 - **清理**：完成后 5 分钟自动从 registry 移除
