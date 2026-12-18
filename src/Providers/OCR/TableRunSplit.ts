@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- indices stay inside the arrays they were taken from */
 /** Splitting one native text run into the runs that belong to separate table cells. */
 import type { NativeTextLine } from "@citemine/docext";
 
@@ -30,7 +29,8 @@ export function splitAtColumnEdge(line: NativeTextLine, edge: number, zoom: numb
   if (chars.map((c) => c.text).join("") !== line.text) return null;
   const center = (c: NativeTextLine["chars"][number]) => (c.x + c.w / 2) * zoom;
   for (let k = 1; k < chars.length - 1; k++) {
-    if (hasInk(chars[k]!)) continue;
+    const ch = chars[k];
+    if (ch == null || hasInk(ch)) continue;
     const before = chars.slice(0, k).filter(hasInk);
     const after = chars.slice(k + 1).filter(hasInk);
     if (!before.length || !after.length) continue;
@@ -56,17 +56,21 @@ export function splitNumbersAcrossColumns(
   zoom: number,
 ): NativeTextLine[] | null {
   if (line.chars.length === 0 || line.chars.map((c) => c.text).join("") !== line.text) return null;
-  const words: NativeTextLine["chars"][] = [[]];
+  let currentWord: NativeTextLine["chars"] = [];
+  const words: NativeTextLine["chars"][] = [currentWord];
   for (const char of line.chars) {
-    if (hasInk(char)) words.at(-1)!.push(char);
-    else if (words.at(-1)!.length > 0) words.push([]);
+    if (hasInk(char)) currentWord.push(char);
+    else if (currentWord.length > 0) {
+      currentWord = [];
+      words.push(currentWord);
+    }
   }
   const filled = words.filter((word) => word.length > 0);
   if (filled.length < 2 || !filled.every((word) => BARE_NUMBER.test(word.map((c) => c.text).join("")))) return null;
   const columns = filled.map((word) =>
     columnAt(((Math.min(...word.map((c) => c.x)) + Math.max(...word.map((c) => c.x + c.w))) / 2) * zoom),
   );
-  if (columns.some((column, i) => column < 0 || (i > 0 && column <= columns[i - 1]!))) return null;
+  if (columns.some((column, i) => column < 0 || (i > 0 && column <= (columns[i - 1] ?? -1)))) return null;
   const runs = filled.flatMap((word) => runFromChars(line, word) ?? []);
   return runs.length === filled.length ? runs : null;
 }

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * CJK-aware text assembly + dehyphenation — ported from MinerU's _merge_para_text / _join_rendered_span.
  *
@@ -226,7 +225,7 @@ function shouldDehyphenate(before: string, after: string, evidence: HyphenEviden
   if (ACADEMIC_COMPOUNDS.has(compound)) return false;
 
   // Next word starts with uppercase → proper noun or new sentence, keep hyphen
-  if (after.length > 0 && /[A-Z]/.test(after[0]!)) return false;
+  if (/^[A-Z]/.test(after)) return false;
 
   // Numbers on either side → chemical/technical notation (IC50-dependent, 2D-gel)
   if (/\d/.test(before) || /\d/.test(after)) return false;
@@ -283,7 +282,8 @@ export function assembleRegionText(region: ContentRegion, evidence: HyphenEviden
 
   const parts: string[] = [];
   for (let i = 0; i < texts.length; i++) {
-    const original = texts[i]!;
+    const original = texts[i];
+    if (original == null) continue;
     let current = original.replace(/\u00ad/g, "");
     const nextLine = texts[i + 1] ?? "";
     let separator = nextLine.length > 0 ? lineJoinSeparator(current, nextLine) : "";

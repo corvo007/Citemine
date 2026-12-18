@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- bbox/detection access with validated indices */
 /** Layout labels for MuPDF text blocks: the PP-DocLayoutV3 detection a block falls in, or a font-size guess without one. */
 
 import type { NativeDetection, NativeBlock } from "@citemine/docext";
@@ -197,8 +196,8 @@ function isCjkDominant(text: string): boolean {
 }
 
 export function detectFontLayoutLabel(block: NativeBlock, medianBodySize: number): string {
-  if (block.lines.length === 0) return "Text";
-  const firstLine = block.lines[0]!;
+  const firstLine = block.lines[0];
+  if (firstLine == null) return "Text";
   const fontSize = firstLine.font?.size ?? medianBodySize;
   const fontWeight = firstLine.font?.weight ?? "normal";
   const totalChars = block.lines.reduce((s, l) => s + l.text.length, 0);

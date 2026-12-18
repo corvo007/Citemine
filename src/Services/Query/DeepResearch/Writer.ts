@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { setTimeout as delay } from "node:timers/promises";
 import type { RetrieveResult } from "@/Types/Library";
 import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
@@ -112,8 +111,9 @@ export async function runWriter(
       );
     }
     for (let index = 0; index < resumeState.sections.length; index++) {
-      const restored = resumeState.sections[index]!;
-      const planned = outline.sections[index]!;
+      const restored = resumeState.sections[index];
+      const planned = outline.sections[index];
+      if (restored == null || planned == null) continue;
       const plannedRole = "role" in planned ? planned.role : undefined;
       if (
         restored.title !== planned.title ||
@@ -170,7 +170,8 @@ export async function runWriter(
     let prevSectionHandoff = progress.previousSectionHandoff ?? "";
 
     for (let i = writtenSections.length; i < sections.length; i++) {
-      const section = sections[i]!;
+      const section = sections[i];
+      if (section == null) continue;
       const hasSubsections = (section.subsections?.length ?? 0) > 0;
       if (!hasSubsections) {
         emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "writing" });
@@ -283,7 +284,8 @@ export async function runWriter(
     const boxOutcome = await generateAndInsertCalloutBoxes(question, writtenSections, evidenceRegistry, config, signal);
     if (boxOutcome.insertedCount > 0) {
       boxOutcome.sections.forEach((updated, index) => {
-        if (writtenSections[index] != null) writtenSections[index]!.text = typeset(updated.text);
+        const target = writtenSections[index];
+        if (target != null) target.text = typeset(updated.text);
       });
     }
     progress.boxesInserted = true;

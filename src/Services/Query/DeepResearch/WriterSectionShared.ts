@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Shared helpers for section, lead, and subsection writers: shared prefix cache block, unit extraction, coverage. */
 
 import type { SearchLibraryPolicy } from "@/Services/Query/DeepResearch/AgentLoopTypes";
@@ -256,7 +255,8 @@ export function countAllPlannedFiguresBefore(
 ): number {
   let ordinal = 0;
   for (let i = 0; i <= sectionIndex && i < sections.length; i++) {
-    const s = sections[i]!;
+    const s = sections[i];
+    if (s == null) continue;
     if (i < sectionIndex) {
       if (s.subsections != null && s.subsections.length > 0) {
         for (const sub of s.subsections) if (sub.figure != null) ordinal++;

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Checks on the prose a DR writer, abstract or revision pass returns: heading shape, completeness, residue. Pure. */
 
 import type { WriterDraftSection } from "@/Types/DrCheckpoints";
@@ -21,10 +20,12 @@ function canonicalAtxH2Title(text: string, start: number, end: number): string |
 
 export function sectionHasSingleExpectedH2(text: string, expectedTitle: string): boolean {
   const headings = extractMarkdownH2s(text);
-  const canonicalTitle = headings.length === 1 ? canonicalAtxH2Title(text, headings[0]!.start, headings[0]!.end) : null;
+  const first = headings[0];
+  const canonicalTitle =
+    headings.length === 1 && first != null ? canonicalAtxH2Title(text, first.start, first.end) : null;
   return (
     headings.length === 1 &&
-    headings[0]?.style === "atx" &&
+    first?.style === "atx" &&
     canonicalTitle != null &&
     normalizedSectionTitle(canonicalTitle) === normalizedSectionTitle(expectedTitle)
   );
@@ -37,7 +38,7 @@ function endsWithCompleteMarkdownTable(text: string): boolean {
   let i = lines.length - 1;
   let dataRows = 0;
   while (i >= 0 && /^\|.+\|$/u.test(lines[i]?.trim() ?? "")) {
-    if (/^\|[\s:|-]+\|$/u.test(lines[i]!.trim())) {
+    if (/^\|[\s:|-]+\|$/u.test(lines[i]?.trim() ?? "")) {
       return dataRows >= 1 && i >= 1 && /^\|.+\|$/u.test(lines[i - 1]?.trim() ?? "");
     }
     dataRows++;
@@ -126,13 +127,14 @@ export function validateWriterSectionProse(
   }
 
   let sectionText: string;
-  if (headings.length === 0) {
+  const firstH2 = headings[0];
+  if (firstH2 == null) {
     sectionText = `## ${expectedTitle}\n\n${completed}`;
   } else {
     if (!sectionHasSingleExpectedH2(completed, expectedTitle)) {
       return { text: null, issue: `H2 heading does not exactly match "${expectedTitle}"` };
     }
-    sectionText = completed.slice(headings[0]!.start).trim();
+    sectionText = completed.slice(firstH2.start).trim();
   }
 
   const hierarchyIssue = headingHierarchyIssue(sectionText, options);
@@ -172,10 +174,10 @@ export function validateWriterSubsectionProse(content: string, expectedSubTitle:
   }
 
   let subsectionText: string;
-  if (h3s.length === 0) {
+  const h3 = h3s[0];
+  if (h3 == null) {
     subsectionText = `### ${stripSectionNumber(expectedSubTitle)}\n\n${completed}`;
   } else {
-    const h3 = h3s[0]!;
     if (h3.style !== "atx" || normalizedSectionTitle(h3.title) !== normalizedSectionTitle(expectedSubTitle)) {
       return { text: null, issue: `### heading "${h3.title}" does not match "${expectedSubTitle}"` };
     }
@@ -200,13 +202,14 @@ export function validateChapterLeadProse(content: string, expectedTitle: string)
   }
 
   let leadText: string;
-  if (h2s.length === 0) {
+  const firstH2 = h2s[0];
+  if (firstH2 == null) {
     leadText = `## ${expectedTitle}\n\n${completed}`;
   } else {
     if (!sectionHasSingleExpectedH2(completed, expectedTitle)) {
       return { text: null, issue: `H2 heading does not exactly match "${expectedTitle}"` };
     }
-    leadText = completed.slice(h2s[0]!.start).trim();
+    leadText = completed.slice(firstH2.start).trim();
   }
 
   const hierarchyIssue = headingHierarchyIssue(leadText, { forbidH3: true });
@@ -339,7 +342,8 @@ export function validateSingleRevisedSection(
     return { text: null, issue: `section "${expectedTitle}" is empty` };
   }
   const headings = extractMarkdownH2s(trimmed);
-  if (headings.length === 0) {
+  const firstH2 = headings[0];
+  if (firstH2 == null) {
     return { text: null, issue: `contains no "## ${expectedTitle}" heading` };
   }
   if (headings.length > 1) {
@@ -348,11 +352,11 @@ export function validateSingleRevisedSection(
       issue: `contains ${headings.length} H2 headings; return only "## ${expectedTitle}"`,
     };
   }
-  if (trimmed.slice(0, headings[0]!.start).trim().length > 0) {
+  if (trimmed.slice(0, firstH2.start).trim().length > 0) {
     return { text: null, issue: `contains unexpected text before "## ${expectedTitle}"` };
   }
   if (!sectionHasSingleExpectedH2(trimmed, expectedTitle)) {
-    const actual = canonicalAtxH2Title(trimmed, headings[0]!.start, headings[0]!.end);
+    const actual = canonicalAtxH2Title(trimmed, firstH2.start, firstH2.end);
     return {
       text: null,
       issue: `H2 heading ${actual == null ? "is not canonical" : `"${actual}" does not match "${expectedTitle}"`}`,
@@ -380,7 +384,8 @@ export function validateSingleRevisedSection(
 export function revisionHeadingTitles(sections: WrittenSection[]): string[] {
   return sections.map((section) => {
     const headings = extractMarkdownH2s(section.text);
-    if (headings.length !== 1) return section.title;
-    return canonicalAtxH2Title(section.text, headings[0]!.start, headings[0]!.end) ?? section.title;
+    const first = headings[0];
+    if (headings.length !== 1 || first == null) return section.title;
+    return canonicalAtxH2Title(section.text, first.start, first.end) ?? section.title;
   });
 }
