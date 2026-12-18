@@ -50,6 +50,7 @@ describe("SSE event coverage", () => {
       "answer_delta",
       "dr_agent_text",
       "dr_agent_thinking",
+      "dr_ask_user_resolved",
       "error",
       "done",
       "status",
@@ -71,6 +72,19 @@ describe("SSE event coverage", () => {
     const dr = reduceDrEvent(initialDrRunState, event);
     expect(dr.title).toBe("司美格鲁肽与肾脏结局证据");
     expect(dr.timeline).toHaveLength(0);
+  });
+
+  it("clears a pending interaction on dr_ask_user_resolved without adding a timeline row", () => {
+    const asked = reduceDrEvent(initialDrRunState, {
+      type: "dr_ask_user",
+      data: { seq: 1, interactionId: "i1", question: "Proceed?" },
+    });
+    const resolved = reduceDrEvent(asked, {
+      type: "dr_ask_user_resolved",
+      data: { seq: 2, interactionId: "i1", outcome: "answered" },
+    });
+    expect(resolved.pendingInteractions).toEqual([]);
+    expect(resolved.timeline.map((row) => row.type)).toEqual(["dr_ask_user"]);
   });
 
   it("every Zotero task event is reduced into the task", () => {

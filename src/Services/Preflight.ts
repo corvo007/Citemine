@@ -98,8 +98,9 @@ export function preflightCheck(
 
   checkRoles(settings, rolesCalled(searchMode, options?.listOnly === true), problems);
 
-  // Embedding not needed in FTS-only mode (reindex in progress)
-  if (options?.ftsOnly !== true) {
+  // Embedding is only skippable in FTS-only quick search during reindex; Deep Research always ingests
+  // and embeds papers and must not degrade silently (docs/plans/2026-04-29-http-retry-middleware-redesign.md).
+  if (isDR || options?.ftsOnly !== true) {
     if (settings.embedding.baseUrl.length === 0) problems.push({ kind: "serviceUnconfigured", service: "embedding" });
     const embDown = getHealthStatus("embedding");
     if (embDown != null) problems.push({ kind: "serviceDown", service: "embedding", reason: embDown });

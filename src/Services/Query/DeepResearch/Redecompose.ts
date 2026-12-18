@@ -1,6 +1,8 @@
 /** Re-decomposition: turning evaluator gaps or user guidance into new research sub-questions. */
 
 import { log } from "@/Lib/Logger";
+import { errorText } from "@/Lib/Errors/ErrorContext";
+import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
 import { buildCoordinatorPrompt } from "@/Services/Query/DeepResearch/Prompts";
 import {
@@ -100,7 +102,8 @@ export async function redecompose(
       }
     }
   } catch (err) {
-    log.warn({ module: "DR" }, `Redecompose failed: ${(err as Error).message.slice(0, 100)}`);
+    if (signal?.aborted === true || err instanceof ServiceDownError) throw err;
+    log.warn({ module: "DR" }, `Redecompose failed: ${errorText(err).slice(0, 100)}`);
   }
 
   // Fallback: create tasks from evaluation gaps directly

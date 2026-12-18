@@ -1269,8 +1269,10 @@ try {
   if (writerSelection != null) console.log(`${BOLD}Writer LLM:${RESET} ${writerSelection.label}`);
   const drConfig = settings.deepResearch;
   const candidateCache = new CandidateCache();
-  const userInteraction = new UserInteractionRegistry();
   const emitDrEvent = createDrEventEmitter(queryId, writeSse);
+  const userInteraction = new UserInteractionRegistry((interactionId, outcome) => {
+    emitDrEvent("dr_ask_user_resolved", { interactionId, outcome });
+  });
   const progress = createProgressReporter({ sseWriter: writeSse, sseLevel: "paper" });
   const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
   registerUserInteraction(queryId, userInteraction);

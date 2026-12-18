@@ -47,7 +47,7 @@ export function DrPage() {
     aggregateStats,
     clock,
     lastSeq,
-    pendingInteraction,
+    pendingInteractions,
     done,
     cancelled,
     stopReason,
@@ -322,19 +322,18 @@ export function DrPage() {
   }, [follow, handleReplay, handleStreamEvent, openStream, ownsStream, reset, routeQueryId]);
 
   const respond = useCallback(
-    (option: string, freeText?: string) => {
-      if (pendingInteraction == null) return;
+    (interactionId: string, option: string, freeText?: string) => {
       const activeId = routeQueryId ?? openStream.current?.queryId;
       if (activeId == null) return;
       void api
-        .respondToDr(activeId, pendingInteraction.interactionId, { selectedOptions: [option], freeText })
+        .respondToDr(activeId, interactionId, { selectedOptions: [option], freeText })
         .then(() => {
           setActionError(null);
-          clearPendingInteraction();
+          clearPendingInteraction(interactionId);
         })
         .catch((err) => setActionError(readError(err)));
     },
-    [clearPendingInteraction, openStream, pendingInteraction, routeQueryId],
+    [clearPendingInteraction, openStream, routeQueryId],
   );
 
   // Leaving the bottom stops following whoever scrolled; only the user's own scroll back resumes it,
@@ -533,7 +532,13 @@ export function DrPage() {
                     {t("common.loading")}
                   </p>
                 )}
-                {pendingInteraction != null && <Checkpoint interaction={pendingInteraction} onRespond={respond} />}
+                {pendingInteractions.map((interaction) => (
+                  <Checkpoint
+                    key={interaction.interactionId}
+                    interaction={interaction}
+                    onRespond={(option, freeText) => respond(interaction.interactionId, option, freeText)}
+                  />
+                ))}
                 <RunTimeline blocks={blocks} unattributedNotes={unattributedNotes} finished={done} />
               </div>
             </div>

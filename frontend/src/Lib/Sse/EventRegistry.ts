@@ -51,6 +51,7 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   dr_evaluation: ["deep-research"],
   dr_progress: ["deep-research"],
   dr_ask_user: ["deep-research"],
+  dr_ask_user_resolved: ["deep-research"],
   dr_todo_update: ["deep-research"],
   dr_role_handoff: ["deep-research"],
   dr_writing_outline: ["deep-research"],

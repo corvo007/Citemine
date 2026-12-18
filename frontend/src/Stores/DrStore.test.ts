@@ -80,8 +80,8 @@ describe("DR reducer", () => {
     expect(replaced.lastSeq).toBe(2);
   });
 
-  it("tracks a checkpoint interaction", () => {
-    const withAsk = reduceDrEvent(initialDrRunState, {
+  it("tracks pending interactions by id without clearing on sibling events", () => {
+    const withFirst = reduceDrEvent(initialDrRunState, {
       type: "dr_ask_user",
       data: {
         seq: 3,
@@ -91,9 +91,38 @@ describe("DR reducer", () => {
       },
     });
 
-    expect(withAsk.pendingInteractionId).toBe("ask-1");
-    expect(withAsk.pendingInteraction?.question).toBe("Choose scope");
-    expect(withAsk.pendingInteraction?.options).toEqual([{ label: "Focused" }, { label: "Broad" }]);
+    expect(withFirst.pendingInteractions).toHaveLength(1);
+    expect(withFirst.pendingInteractions[0]?.interactionId).toBe("ask-1");
+    expect(withFirst.pendingInteractions[0]?.question).toBe("Choose scope");
+    expect(withFirst.pendingInteractions[0]?.options).toEqual([{ label: "Focused" }, { label: "Broad" }]);
+
+    // A sibling researcher's persisted event with a higher seq must NOT clear the pending ask_user card.
+    const afterSibling = reduceDrEvent(withFirst, {
+      type: "dr_agent_tool",
+      data: { seq: 4, agentId: "agent-r1-2", tool: "search_library" },
+    });
+    expect(afterSibling.pendingInteractions.map((i) => i.interactionId)).toEqual(["ask-1"]);
+
+    // Two concurrent ask_user prompts coexist until each is explicitly resolved.
+    const withSecond = reduceDrEvent(afterSibling, {
+      type: "dr_ask_user",
+      data: { seq: 5, interactionId: "ask-2", question: "Include preprints?" },
+    });
+    expect(withSecond.pendingInteractions.map((i) => i.interactionId)).toEqual(["ask-1", "ask-2"]);
+
+    const resolvedFirst = reduceDrEvent(withSecond, {
+      type: "dr_ask_user_resolved",
+      data: { seq: 6, interactionId: "ask-1", outcome: "answered" },
+    });
+    expect(resolvedFirst.pendingInteractions.map((i) => i.interactionId)).toEqual(["ask-2"]);
+    expect(resolvedFirst.timeline.some((row) => row.type === "dr_ask_user_resolved")).toBe(false);
+
+    // Resuming starts a fresh process, so any unresolved ask from before the restart is cleared.
+    const resumed = reduceDrEvent(resolvedFirst, {
+      type: "dr_progress",
+      data: { seq: 7, phase: "resumed" },
+    });
+    expect(resumed.pendingInteractions).toEqual([]);
   });
 
   it("does not let no-seq buffered chunks clobber persisted timeline events", () => {
@@ -247,7 +276,10 @@ describe("DR reducer", () => {
       data: { seq: 2, agentId: "a2", stats: { totalInputTokens: 30, estimatedCost: 0.05, totalDurationMs: 500 } },
     });
     // A run resumed after a restart before 11-01 stored totals that started again from zero.
-    const c = reduceDrEvent(b, { type: "dr_progress", data: { seq: 3, phase: "stats", stats: { totalInputTokens: 30 } } });
+    const c = reduceDrEvent(b, {
+      type: "dr_progress",
+      data: { seq: 3, phase: "stats", stats: { totalInputTokens: 30 } },
+    });
     expect(c.aggregateStats.agentsCompleted).toBe(2);
     expect(c.aggregateStats.totalInputTokens).toBe(80);
     expect(c.aggregateStats.estimatedCost).toBeCloseTo(0.15);
@@ -296,12 +328,15 @@ describe("DR reducer", () => {
       data: { seq: 1, interactionId: "interaction-orchestrator-1", question: "Plan?", isCheckpoint: true },
     });
     const restarted = [
-      { type: "status", data: { step: "cancelled", detail: "Server restarted", reason: "Server restarted", resumable: true } },
+      {
+        type: "status",
+        data: { step: "cancelled", detail: "Server restarted", reason: "Server restarted", resumable: true },
+      },
       { type: "done", data: {} },
     ].reduce(reduceDrEvent, ask);
     expect(restarted).toMatchObject({ cancelled: true, stopReason: "Server restarted", resumable: true });
     // An ended run no longer waits at its plan.
-    expect(restarted.pendingInteraction).toBeNull();
+    expect(restarted.pendingInteractions).toEqual([]);
     const userCancel = reduceDrEvent(initialDrRunState, { type: "status", data: { step: "cancelled", reason: null } });
     expect(userCancel).toMatchObject({ cancelled: true, stopReason: null, resumable: false });
     const failed = reduceDrEvent(initialDrRunState, { type: "error", data: { message: "boom", resumable: true } });
