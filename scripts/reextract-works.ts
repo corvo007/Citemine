@@ -26,18 +26,16 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { DATA_DIR, db, getLanceDb } from "@/DB/Client";
-import { works, libraryWorks, retrievalViews } from "@/DB/Schema";
+import { DATA_DIR, db } from "@/DB/Client";
+import { works, libraryWorks } from "@/DB/Schema";
+import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
 import { initLogger } from "@/Lib/Logger";
 import { registerAllProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
-import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
-import { getReadTableName } from "@/Lib/Vector/EmbeddingTableRouter";
 import { getSettings } from "@/Services/Settings";
-import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
+import { startEmbedRun } from "@/Services/Ingestion/EmbedFlusher";
 import { reextractWork, type ReextractResult } from "@/Services/Ingestion/Reextraction";
 import type { FetchCacheOptions } from "@/Services/Ingestion/ReextractionCache";
 import type { ExtractionDiff } from "@/Lib/FullText/ExtractionDiff";
-import type { PendingEmbedding } from "@/Types/Retrieval";
 
 type Source = "pdf_ocr" | "html_api";
 
@@ -184,31 +182,24 @@ function fetchCache(): FetchCacheOptions | undefined {
 function startEmbedFlusher(controller: AbortController) {
   const { embedding } = getSettings();
   const flushSize = (embedding.batchSize ?? 64) * (embedding.concurrency ?? 1); // 64: the pipeline's default
-  const queue = new BoundedQueue<PendingEmbedding>(flushSize * 2);
+  const run = startEmbedRun({ flushSize, queueCapacity: flushSize * 2 });
   let error: Error | null = null;
-  const done = runEmbedFlusher(queue, flushSize).then((flushed) => {
+  const done = run.done.then((flushed) => {
     if (flushed.ok) return;
     error = flushed.error;
     controller.abort();
   });
   const finish = async (): Promise<Error | null> => {
-    queue.close();
+    await run.close();
     await done;
     return error;
   };
-  return { queue, finish };
+  return { run, finish };
 }
 
-/** Updated works with fewer vectors than retrieval views: their text is replaced, so rerun them. */
-async function unembedded(workIds: string[]): Promise<string[]> {
-  if (workIds.length === 0) return [];
-  const table = await (await getLanceDb()).openTable(getReadTableName());
-  const missing: string[] = [];
-  for (const id of workIds) {
-    const views = db.select({ id: retrievalViews.id }).from(retrievalViews).where(eq(retrievalViews.workId, id)).all();
-    if ((await table.countRows(`workId = '${id}'`)) < views.length) missing.push(id);
-  }
-  return missing;
+/** Updated works that did not reach "ready" stay in "reextracting" until the next daemon start repairs them. */
+function unembedded(workIds: string[]): string[] {
+  return workIds.filter((id) => getWorkEmbeddingStatus(id) !== "ready");
 }
 
 async function main(): Promise<void> {
@@ -246,7 +237,7 @@ async function main(): Promise<void> {
         dryRun: args.dryRun,
         demote: args.demote,
         cache,
-        embedQueue: embed?.queue,
+        embedRun: embed?.run,
         pace,
         signal: controller.signal,
         onStatus: (m) => console.log(`  ${id}: ${m}`),
@@ -273,8 +264,12 @@ async function main(): Promise<void> {
   if (ordered.length < ids.length) console.log(`Stopped early: ${ids.length - ordered.length} work(s) not started`);
   if (embedError != null) console.log(`Embedding failed: ${embedError.message}`);
   if (!args.dryRun) {
-    const missing = await unembedded(ordered.filter((r) => r.status === "updated").map((r) => r.workId));
-    console.log(missing.length === 0 ? "Every updated work has a vector per view" : `Missing vectors, rerun: ${missing.join(" ")}`);
+    const missing = unembedded(ordered.filter((r) => r.status === "updated").map((r) => r.workId));
+    console.log(
+      missing.length === 0
+        ? "Every updated work is embedding-ready"
+        : `Missing vectors (kept in reextracting state; next daemon start repairs or rerun): ${missing.join(" ")}`,
+    );
   }
   console.log(`Elapsed ${((Date.now() - started) / 1000).toFixed(0)} s`);
   if (args.out != null) {
