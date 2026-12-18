@@ -205,24 +205,35 @@ export function expandSingleSectionSubsectionPatches(
   return { text: parts.join("\n\n"), error: null };
 }
 
-/** Scan assistant non-tool messages newest-first and accept the first message satisfying the single-section contract. */
+function validateSingleSectionCandidate(
+  content: string,
+  taggedOriginalSection: WrittenSection,
+  expectedTitle: string,
+  hierarchy?: HeadingHierarchyOptions,
+): WriterSectionProseValidation {
+  const stripped = stripSingleSectionRevisionPreamble(content, expectedTitle, hierarchy?.expectedSubsections);
+  const expanded = expandSingleSectionSubsectionPatches(stripped, taggedOriginalSection);
+  if (expanded.error != null) return { text: null, issue: expanded.error };
+  return validateSingleRevisedSection(expanded.text, expectedTitle, hierarchy);
+}
+
+/** Validate the stitched `proseText` when provided (never falling back to raw continuation fragments in `messages`);
+ *  otherwise scan assistant non-tool messages newest-first and accept the first message satisfying the contract. */
 export function extractValidatedSingleSectionFromMessages(
   messages: Array<{ role: string; content: unknown; toolCalls?: unknown }>,
   taggedOriginalSection: WrittenSection,
   expectedTitle: string,
   hierarchy?: HeadingHierarchyOptions,
+  proseText?: string,
 ): WriterSectionProseValidation {
+  if (proseText != null) {
+    return validateSingleSectionCandidate(proseText, taggedOriginalSection, expectedTitle, hierarchy);
+  }
   let lastIssue = `section "${expectedTitle}" revision produced no prose response`;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message?.role !== "assistant" || typeof message.content !== "string" || message.toolCalls != null) continue;
-    const stripped = stripSingleSectionRevisionPreamble(message.content, expectedTitle, hierarchy?.expectedSubsections);
-    const expanded = expandSingleSectionSubsectionPatches(stripped, taggedOriginalSection);
-    if (expanded.error != null) {
-      if (lastIssue.endsWith("produced no prose response")) lastIssue = expanded.error;
-      continue;
-    }
-    const validation = validateSingleRevisedSection(expanded.text, expectedTitle, hierarchy);
+    const validation = validateSingleSectionCandidate(message.content, taggedOriginalSection, expectedTitle, hierarchy);
     if (validation.issue == null) return validation;
     if (lastIssue.endsWith("produced no prose response")) lastIssue = validation.issue;
   }

@@ -253,19 +253,27 @@ export async function finishTruncatedProse(
   first: LlmToolResponse,
   runProseStep: (prompt: string) => Promise<LlmToolResponse>,
   agentId: string,
+  stepLabel: "prose" | "summary" = "prose",
 ): Promise<LlmToolResponse> {
   let reply = first;
-  for (let round = 1; reply.stopReason === "length" && round <= MAX_PROSE_CONTINUATIONS; round++) {
+  for (
+    let round = 1;
+    reply.stopReason === "length" && reply.text.trim().length > 0 && round <= MAX_PROSE_CONTINUATIONS;
+    round++
+  ) {
     const resume = resumePoint(reply.text);
     log.warn(
       { module: "AgentLoop" },
-      `${agentId} (prose): reply cut off at the output limit after ${(reply.usage?.outputTokens ?? 0).toLocaleString()} tokens; asking for the rest (${round}/${MAX_PROSE_CONTINUATIONS})`,
+      `${agentId} (${stepLabel}): reply cut off at the output limit after ${(reply.usage?.outputTokens ?? 0).toLocaleString()} tokens; asking for the rest (${round}/${MAX_PROSE_CONTINUATIONS})`,
     );
     const next = await runProseStep(buildProseContinuationPrompt(resume.tail, resume.atLineStart));
     const text = joinContinuation(resume, next.text);
     // A continuation that adds nothing would loop: keep what was written and let validation judge it.
     if (text.length <= resume.kept.length) {
-      log.warn({ module: "AgentLoop" }, `${agentId} (prose): continuation added nothing; keeping what was written`);
+      log.warn(
+        { module: "AgentLoop" },
+        `${agentId} (${stepLabel}): continuation added nothing; keeping what was written`,
+      );
       return { ...reply, text: resume.kept };
     }
     reply = { ...next, text };

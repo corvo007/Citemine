@@ -315,7 +315,8 @@ export async function runAgentLoop(opts: {
     if (prompt === false) return fallback;
     const unfinished = stepBudgetUsed && ctx.todoState != null && !ctx.todoState.isComplete();
     try {
-      return await runTextStep(unfinished ? `${STEP_BUDGET_USED_NOTE}\n\n${prompt}` : prompt, "summary");
+      const resp = await runTextStep(unfinished ? `${STEP_BUDGET_USED_NOTE}\n\n${prompt}` : prompt, "summary");
+      return await finishTruncatedProse(resp, (text) => runTextStep(text, "summary"), ctx.agentId, "summary");
     } catch (err) {
       if (isAborted()) throw err;
       if (err instanceof ServiceDownError) throw err;
@@ -373,10 +374,7 @@ export async function runAgentLoop(opts: {
         });
       }
       if (step >= maxSteps - 1) {
-        stats.totalDurationMs = Date.now() - loopStart;
-        finalizeStats(stats, modelCaps);
-        logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-        return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
+        break;
       }
     }
 
@@ -545,13 +543,15 @@ export async function runAgentLoop(opts: {
         log.warn({ module: "AgentLoop" }, `${ctx.agentId} step ${step + 1}: stripped tool-call markup from final text`);
       }
       const textResponse = markup.found ? { ...resp, text: markup.text } : resp;
-      const validatedTextResponse = (await runOptionalPreSummaryStep("text-only ", textResponse)) ?? textResponse;
+      const proseResponse =
+        opts.preSummaryPrompt != null ? await runOptionalPreSummaryStep("text-only ", textResponse) : undefined;
       // A prose step is followed by the summary step, however the prose arrived: a section writer
       // that writes before checking off its writing item still owes the next section its handoff.
+      // Without a preSummaryPrompt, finish a truncated text-only handoff/answer before returning.
       const lastResponse =
         opts.preSummaryPrompt != null
-          ? await runFinalSummaryStep("text-only ", validatedTextResponse)
-          : validatedTextResponse;
+          ? await runFinalSummaryStep("text-only ", proseResponse ?? textResponse)
+          : await finishTruncatedProse(textResponse, (text) => runTextStep(text, "summary"), ctx.agentId, "summary");
 
       stats.totalDurationMs = Date.now() - loopStart;
       finalizeStats(stats, modelCaps);
@@ -559,6 +559,7 @@ export async function runAgentLoop(opts: {
       return {
         messages,
         lastResponse,
+        ...(proseResponse != null ? { proseResponse } : {}),
         reason: "no_tools",
         stats,
         todoState: ctx.todoState,
@@ -765,6 +766,7 @@ export async function runAgentLoop(opts: {
       return {
         messages,
         lastResponse: summaryResp,
+        ...(preSummaryResp != null ? { proseResponse: preSummaryResp } : {}),
         reason: "todo_complete",
         stats,
         todoState: ctx.todoState,
@@ -786,7 +788,8 @@ export async function runAgentLoop(opts: {
   // Preserve the same completion contract as todo-complete exit. Section and revision callers need
   // their atomic prose output before any final handoff, even when the tool loop exhausts maxSteps.
   // Run summary step even on maxSteps exit — agent still has useful findings to hand off
-  const maxStepsLastResp = await runFinalSummaryStep("maxSteps ", await runOptionalPreSummaryStep("maxSteps "), true);
+  const maxStepsProseResp = await runOptionalPreSummaryStep("maxSteps ");
+  const maxStepsLastResp = await runFinalSummaryStep("maxSteps ", maxStepsProseResp, true);
 
   stats.totalDurationMs = Date.now() - loopStart;
   finalizeStats(stats, modelCaps);
@@ -794,6 +797,7 @@ export async function runAgentLoop(opts: {
   return {
     messages,
     lastResponse: maxStepsLastResp,
+    ...(maxStepsProseResp != null ? { proseResponse: maxStepsProseResp } : {}),
     reason: "max_steps",
     stats,
     todoState: ctx.todoState,

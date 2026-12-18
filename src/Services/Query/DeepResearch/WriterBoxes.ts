@@ -125,8 +125,11 @@ export async function generateAndInsertCalloutBoxes(
   let prompt = baseUserPrompt;
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: string;
+    let finishReason: string | undefined;
     try {
-      response = await chatComplete(CALLOUT_BOX_SYSTEM_PROMPT, prompt, config, signal);
+      response = await chatComplete(CALLOUT_BOX_SYSTEM_PROMPT, prompt, config, signal, undefined, (reason) => {
+        finishReason = reason;
+      });
     } catch (err) {
       if (signal?.aborted === true) throw err;
       log.warn(
@@ -136,7 +139,13 @@ export async function generateAndInsertCalloutBoxes(
       return { sections, insertedCount: 0 };
     }
 
-    const outcome = validateAndRemapBoxCandidates(response, sections, boxShortTags, evidenceRegistry);
+    const outcome =
+      finishReason === "length"
+        ? {
+            issue:
+              "response was truncated at the output token limit; write fewer or shorter boxes and finish valid JSON",
+          }
+        : validateAndRemapBoxCandidates(response, sections, boxShortTags, evidenceRegistry);
     if (!("issue" in outcome)) {
       if (outcome.skippedReasons.length > 0) {
         log.warn({ module: "Writer" }, `Callout box insertion skipped: ${outcome.skippedReasons.join("; ")}`);

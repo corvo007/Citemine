@@ -176,6 +176,7 @@ async function writeSingleSection(
     `Section "${currentSection.title}"`,
     500,
     result.proseError,
+    result.proseResponse?.text,
   );
 
   const emit = ctx.emitDrEvent ?? ctx.write;
@@ -298,6 +299,7 @@ async function writeChapterLead(
     `Chapter lead "${currentSection.title}"`,
     80,
     result.proseError,
+    result.proseResponse?.text,
   );
 
   const emit = ctx.emitDrEvent ?? ctx.write;

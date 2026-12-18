@@ -935,11 +935,16 @@ async function reviseSectionsParallel(opts: {
       totalWorkerToolCalls += result.stats.toolCalls;
       emit("dr_agent_done", { agentId: workerAgentId, stats: result.stats });
 
+      if (result.proseResponse == null && result.proseError != null) {
+        discardSection(result.proseError);
+        return;
+      }
       const validated = extractValidatedSingleSectionFromMessages(
         result.messages,
         taggedOriginalSection,
         expectedTitle,
         hierarchy,
+        result.proseResponse?.text,
       );
       if (validated.issue != null || validated.text == null) {
         discardSection(validated.issue ?? result.proseError ?? "no validated section prose");
