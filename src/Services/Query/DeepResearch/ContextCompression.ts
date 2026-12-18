@@ -91,7 +91,11 @@ export function parseTurns(messages: ChatMessage[]): Turn[] {
  * 3. No consecutive assistant messages (Anthropic/Gemini reject)
  * 4. No consecutive user messages (Anthropic/Gemini reject)
  */
-export function validateMessageStructure(messages: ChatMessage[]): string | null {
+export function validateMessageStructure(
+  messages: ChatMessage[],
+  opts?: { checkConsecutiveUsersBeforeIdx?: number },
+): string | null {
+  const userCheckLimit = opts?.checkConsecutiveUsersBeforeIdx ?? messages.length;
   for (const [i, msg] of messages.entries()) {
     if (msg.role === "tool") {
       const toolCallId = msg.toolCallId;
@@ -129,7 +133,7 @@ export function validateMessageStructure(messages: ChatMessage[]): string | null
       if (msg.role === "assistant" && prev?.role === "assistant") {
         return `Consecutive assistant messages at index ${i - 1} and ${i}`;
       }
-      if (msg.role === "user" && prev?.role === "user") {
+      if (i < userCheckLimit && msg.role === "user" && prev?.role === "user") {
         return `Consecutive user messages at index ${i - 1} and ${i}`;
       }
     }
@@ -170,6 +174,7 @@ Before summarizing, analyze:
 - citation tags / canonical IDs: [E1, E3, ctx-xxxxxxxx, nct-NCT01234567, fda-label-..., fda-faers-..., ...]
 
 ## Compression Rules
+- If a previous compaction summary appears at the start of the history, merge and carry forward its still-relevant IDs, failed calls, and todo status
 - Recent tool calls matter more than early ones
 - Omit raw candidate lists (just: query → count → selected IDs)
 - Omit full evidence text (just: exact citation tag + source type + topic/finding)
@@ -177,6 +182,15 @@ Before summarizing, analyze:
 - If cutting, priority: failed calls > todo status > IDs > evidence > search history`;
 
 // ── Main compaction function ────────────────────────────────
+
+export const COMPACTION_SUMMARY_PREFIX = "[Context compacted: earlier tool calls summarized]";
+const COMPACTION_CONTINUE_PREFIX = "SYSTEM: Earlier tool-call history has been compacted into the summary above.";
+
+export type CompactionResult =
+  | { status: "not_needed" }
+  | { status: "skipped"; reason: "no_summarizer" | "circuit_breaker" | "too_few_turns" }
+  | { status: "compacted"; turnsCompacted: number; summaryChars: number }
+  | { status: "failed"; reason: string };
 
 export interface CompactOptions {
   utilization?: number | null;
@@ -192,39 +206,58 @@ const COMPACTION_THRESHOLD = 0.75;
 const MIN_TURNS_TO_COMPACT = 4;
 const MAX_COMPACTION_FAILURES = 3;
 
+function isCompactionSummaryMessage(msg: ChatMessage | undefined): boolean {
+  return msg?.role === "assistant" && msg.content.startsWith(COMPACTION_SUMMARY_PREFIX);
+}
+
+function isCompactionSummaryTurn(turn: Turn | undefined, messages: ChatMessage[]): boolean {
+  return turn?.type === "assistant" && isCompactionSummaryMessage(messages[turn.startIdx]);
+}
+
 /**
  * Turn-based full compaction: append-only until context is too large,
  * then replace old turns with LLM summary + keep recent turns intact.
  *
- * Returns true if compaction was performed, false otherwise.
- * On validation failure, restores original messages and returns false.
+ * Returns a typed CompactionResult distinguishing "not_needed", "skipped" (standing preconditions
+ * not met — must not trip the circuit breaker), "compacted", and "failed" (real compaction error).
+ * On validation or summarizer failure, restores original messages before returning "failed".
  */
-export async function compactMessages(messages: ChatMessage[], opts: CompactOptions = {}): Promise<boolean> {
+export async function compactMessages(messages: ChatMessage[], opts: CompactOptions = {}): Promise<CompactionResult> {
   const utilization = opts.utilization ?? null;
 
-  if (utilization == null || utilization < COMPACTION_THRESHOLD) return false;
+  if (utilization == null || utilization < COMPACTION_THRESHOLD) return { status: "not_needed" };
   if (opts.summarizer == null) {
-    log.warn(
-      { module: "Compaction" },
-      `Context at ${(utilization * 100).toFixed(0)}% but no summarizer configured — skipping`,
-    );
-    return false;
+    return { status: "skipped", reason: "no_summarizer" };
   }
   if ((opts.compactionFailures ?? 0) >= MAX_COMPACTION_FAILURES) {
-    log.warn({ module: "Compaction" }, "Circuit breaker open — skipping compaction");
-    return false;
+    return { status: "skipped", reason: "circuit_breaker" };
   }
 
   // Parse into turns (skip system message at index 0)
   const turns = parseTurns(messages);
-  if (turns.length < KEEP_RECENT_TURNS + MIN_TURNS_TO_COMPACT) return false;
+  if (turns.length < KEEP_RECENT_TURNS + MIN_TURNS_TO_COMPACT) {
+    return { status: "skipped", reason: "too_few_turns" };
+  }
 
   const recentTurns = turns.slice(-KEEP_RECENT_TURNS);
-  let oldTurns = turns.slice(0, turns.length - KEEP_RECENT_TURNS);
+  const oldTurns = turns.slice(0, turns.length - KEEP_RECENT_TURNS);
   // oldTurns[0] is the initial user prompt turn — skip it from summarization (it's preserved separately)
   const initialUserTurn = oldTurns[0]?.type === "user" ? (oldTurns.shift() ?? null) : null;
 
-  if (oldTurns.length < 2) return false;
+  if (oldTurns.length < 2) return { status: "skipped", reason: "too_few_turns" };
+
+  // Exclude prior compaction scaffolding (summaryAssistant + synthetic continueText) when checking
+  // whether enough new turns have accumulated to warrant another compaction.
+  const hasPriorSummary = isCompactionSummaryTurn(oldTurns[0], messages);
+  const scaffoldingTurns =
+    hasPriorSummary &&
+    oldTurns[1]?.type === "user" &&
+    messages[oldTurns[1].startIdx]?.content.startsWith(COMPACTION_CONTINUE_PREFIX) === true
+      ? 2
+      : hasPriorSummary
+        ? 1
+        : 0;
+  if (oldTurns.length - scaffoldingTurns < 2) return { status: "skipped", reason: "too_few_turns" };
 
   opts.tracer?.event("dr_compaction_triggered", {
     pid: PID.DR_AGENTS,
@@ -246,16 +279,26 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   // Serialize old turns for summarizer input
   let historyText = serializeTurns(oldTurns, messages);
 
-  // Protect against summarizer context window overflow
-  const summarizerCtx = await getContextWindow(
-    opts.summarizer.model,
-    (opts.summarizer as { baseModel?: string }).baseModel,
-  );
+  // Protect against summarizer context window overflow while preserving any prior compaction summary
+  const summarizerCtx = await getContextWindow(opts.summarizer.model, opts.summarizer.baseModel);
   if (summarizerCtx != null) {
     const maxInputTokens = Math.floor(summarizerCtx * 0.8);
-    while (oldTurns.length > 1 && historyText.length / 4 > maxInputTokens) {
-      oldTurns.shift();
+    const minRemaining = hasPriorSummary ? 2 : 1;
+    let droppedTurns = 0;
+    while (oldTurns.length > minRemaining && historyText.length / 4 > maxInputTokens) {
+      if (hasPriorSummary) {
+        oldTurns.splice(1, 1);
+      } else {
+        oldTurns.shift();
+      }
+      droppedTurns++;
       historyText = serializeTurns(oldTurns, messages);
+    }
+    if (droppedTurns > 0) {
+      log.warn(
+        { module: "Compaction" },
+        `Summarizer input exceeded window budget; dropped ${droppedTurns} oldest non-summary turn(s)`,
+      );
     }
   } else {
     log.warn({ module: "Compaction" }, "Cannot determine summarizer context window — skipping input truncation");
@@ -268,20 +311,39 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   });
   try {
     let compactUsage: TokenUsage | undefined;
-    const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer, opts.signal, (u) => {
-      compactUsage = u;
-    });
-    if (summary.length === 0 || summary.length > historyText.length) {
+    let finishReason = "";
+    const summary = await chatComplete(
+      COMPACTION_PROMPT,
+      historyText,
+      opts.summarizer,
+      opts.signal,
+      (u) => {
+        compactUsage = u;
+      },
+      (reason) => {
+        finishReason = reason;
+      },
+    );
+    if (finishReason === "length") {
+      compactSpan?.setStatus("degraded");
+      compactSpan?.end();
+      log.warn({ module: "Compaction" }, "Summary truncated at output token limit — keeping original history");
+      return { status: "failed", reason: "summary_truncated" };
+    }
+    if (summary.trim().length === 0 || summary.length > historyText.length) {
       compactSpan?.setStatus("degraded");
       compactSpan?.end();
       log.warn({ module: "Compaction" }, "Summary empty or longer than input — skipping");
-      return false;
+      return { status: "failed", reason: "summary_empty_or_longer" };
     }
 
     compactSpan?.setAttr("summaryChars", summary.length);
     if (compactUsage != null) {
       compactSpan?.setAttr("input_tokens", compactUsage.inputTokens);
       compactSpan?.setAttr("output_tokens", compactUsage.outputTokens);
+      if (compactUsage.cachedInputTokens != null && compactUsage.cachedInputTokens > 0) {
+        compactSpan?.setAttr("cache_read_tokens", compactUsage.cachedInputTokens);
+      }
     }
     compactSpan?.end();
 
@@ -298,10 +360,10 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
       initialUserTurn != null ? messages.slice(initialUserTurn.startIdx, initialUserTurn.endIdx) : messages.slice(1, 2);
     const summaryAssistant: ChatMessage = {
       role: "assistant",
-      content: `[Context compacted: earlier tool calls summarized]\n\n${summary}`,
+      content: `${COMPACTION_SUMMARY_PREFIX}\n\n${summary}`,
     };
     const continueText =
-      "SYSTEM: Earlier tool-call history has been compacted into the summary above. " +
+      `${COMPACTION_CONTINUE_PREFIX} ` +
       "All IDs and citation tags (paperId, candidateId, objectId, NCT ID, [E#]) are exact; preserve and use them directly. " +
       "Do NOT re-execute searches or ingestions listed as completed. Check your todo plan and continue.";
 
@@ -316,28 +378,103 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
       messages.push({ role: "user", content: continueText }, ...recentMessages);
     }
 
-    // Validate structure before committing
-    const error = validateMessageStructure(messages);
+    // Validate structure before committing. Consecutive user messages are checked up through the
+    // compaction seam so pre-existing multi-note user injections in recentMessages do not trigger
+    // false rollbacks.
+    const seamEndIdx = messages.length - recentMessages.length + 1;
+    const error = validateMessageStructure(messages, { checkConsecutiveUsersBeforeIdx: seamEndIdx });
     if (error != null) {
       messages.length = 0;
       messages.push(...snapshot);
       log.warn({ module: "Compaction" }, `Validation failed: ${error} — reverted`);
-      return false;
+      return { status: "failed", reason: `validation_failed: ${error}` };
     }
 
     log.info(
       { module: "Compaction" },
       `Done: ${oldTurns.length} turns → ${summary.length} chars summary, ${messages.length} messages total`,
     );
-    return true;
+    return { status: "compacted", turnsCompacted: oldTurns.length, summaryChars: summary.length };
   } catch (err) {
     compactSpan?.setStatus("error");
     compactSpan?.end();
     // Restore original messages
     messages.length = 0;
     messages.push(...snapshot);
-    log.warn({ module: "Compaction" }, `Failed, keeping original: ${err instanceof Error ? err.message : err}`);
-    return false;
+    if (opts.signal?.aborted === true) throw err;
+    const reason = err instanceof Error ? err.message : String(err);
+    log.warn({ module: "Compaction" }, `Failed, keeping original: ${reason}`);
+    return { status: "failed", reason };
+  }
+}
+
+/**
+ * Stateful compaction controller for a single agent loop.
+ *
+ * Tracks the most recent LLM call's context utilization (never the monotonic peak) and the
+ * consecutive-failure circuit breaker. Clearing `lastUtilization` on successful compaction
+ * ensures compaction cannot re-trigger until a subsequent LLM call measures the post-compaction
+ * context size.
+ */
+export class ContextCompactor {
+  private lastUtilization: number | null = null;
+  private consecutiveFailures = 0;
+  private warnedNoSummarizer = false;
+  private warnedBreakerOpen = false;
+  private readonly contextWindow: number | null;
+  private readonly summarizer: LlmProvider | undefined;
+  private readonly tracer: Tracer | undefined;
+
+  constructor(opts: { contextWindow: number | null; summarizer?: LlmProvider; tracer?: Tracer }) {
+    this.contextWindow = opts.contextWindow;
+    this.summarizer = opts.summarizer;
+    this.tracer = opts.tracer;
+  }
+
+  /** Record input tokens from the latest LLM call to update current context utilization. */
+  observeUsage(inputTokens: number | undefined): void {
+    if (this.contextWindow != null && inputTokens != null && inputTokens > 0) {
+      this.lastUtilization = inputTokens / this.contextWindow;
+    }
+  }
+
+  /** Attempt compaction when current context utilization reaches the threshold. */
+  async compactIfNeeded(messages: ChatMessage[], signal?: AbortSignal): Promise<CompactionResult> {
+    if (this.lastUtilization == null || this.lastUtilization < COMPACTION_THRESHOLD) {
+      return { status: "not_needed" };
+    }
+    if (this.summarizer == null) {
+      if (!this.warnedNoSummarizer) {
+        this.warnedNoSummarizer = true;
+        log.warn(
+          { module: "Compaction" },
+          `Context at ${(this.lastUtilization * 100).toFixed(0)}% but no summarizer configured — skipping`,
+        );
+      }
+      return { status: "skipped", reason: "no_summarizer" };
+    }
+    if (this.consecutiveFailures >= MAX_COMPACTION_FAILURES) {
+      if (!this.warnedBreakerOpen) {
+        this.warnedBreakerOpen = true;
+        log.warn({ module: "Compaction" }, "Circuit breaker open — skipping further compaction attempts");
+      }
+      return { status: "skipped", reason: "circuit_breaker" };
+    }
+
+    const result = await compactMessages(messages, {
+      utilization: this.lastUtilization,
+      summarizer: this.summarizer,
+      tracer: this.tracer,
+      signal,
+      compactionFailures: this.consecutiveFailures,
+    });
+    if (result.status === "compacted") {
+      this.consecutiveFailures = 0;
+      this.lastUtilization = null;
+    } else if (result.status === "failed") {
+      this.consecutiveFailures++;
+    }
+    return result;
   }
 }
 
@@ -347,7 +484,11 @@ function serializeTurns(turns: Turn[], messages: ChatMessage[]): string {
   const parts: string[] = [];
   for (const turn of turns) {
     for (const m of messages.slice(turn.startIdx, turn.endIdx)) {
-      if (m.role === "assistant") {
+      if (isCompactionSummaryMessage(m)) {
+        // Preserve prior compaction summaries in full so IDs Registry, Todo Status, and Failed
+        // Calls are not truncated on subsequent compactions.
+        parts.push(`PREVIOUS COMPACTION SUMMARY:\n${m.content}`);
+      } else if (m.role === "assistant") {
         const toolHint =
           m.toolCalls != null && m.toolCalls.length > 0
             ? ` [calls: ${m.toolCalls.map((tc) => tc.name).join(", ")}]`

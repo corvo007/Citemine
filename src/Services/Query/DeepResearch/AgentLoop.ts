@@ -1,5 +1,6 @@
 import {
   chatWithTools,
+  allReplyToolCalls,
   assistantMessageFrom,
   type ChatMessage,
   type ToolSpec,
@@ -10,7 +11,7 @@ import {
 } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { getContextWindow, getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
-import { compactMessages } from "@/Services/Query/DeepResearch/ContextCompression";
+import { ContextCompactor } from "@/Services/Query/DeepResearch/ContextCompression";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
@@ -38,6 +39,8 @@ import {
   injectTodoReminder,
   formatTodoStatus,
   formatToolError,
+  formatReplyToolSummary,
+  appendTruncatedToolErrors,
 } from "@/Services/Query/DeepResearch/AgentLoopSupport";
 
 /**
@@ -126,6 +129,7 @@ export async function runAgentLoop(opts: {
   };
 
   const defaultSummaryPrompt = DEFAULT_SUMMARY_PROMPT;
+  const compactor = new ContextCompactor({ contextWindow, summarizer: ctx.summarizer, tracer: ctx.tracer });
 
   /** One streamed LLM call. This agent's buffered text and reasoning are persisted when the call
    * ends, before any tool runs, so a replay places them ahead of the tool calls they led to. The
@@ -155,19 +159,12 @@ export async function runAgentLoop(opts: {
     const stepStart = Date.now();
     messages.push({ role: "user", content: prompt });
     if (step === "summary") {
-      const compacted = await compactMessages(messages, {
-        utilization: stats.peakUtilization,
-        summarizer: ctx.summarizer,
-        tracer: ctx.tracer,
-        signal: ctx.signal,
-        compactionFailures,
-      });
-      if (compacted) compactionFailures = 0;
-      else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
+      await compactor.compactIfNeeded(messages, ctx.signal);
     }
     let resp = await runTextCall(step, stepStart);
     const markupCall = splitToolCallMarkup(resp.text).endedOnCall;
-    if (resp.toolCalls.length > 0 || markupCall) {
+    const replyCalls = allReplyToolCalls(resp);
+    if (replyCalls.length > 0 || markupCall) {
       // What the model meant to write after the call is missing: tell it the call was not run, once
       // (docs/research/2026-11-02-tool-call-markup-leak.md). A structured call is answered by its
       // results, which runTextCall has added; a call written into the text by a user message.
@@ -175,7 +172,7 @@ export async function runAgentLoop(opts: {
         { module: "AgentLoop" },
         `${ctx.agentId} ${label}: reply called a tool, which is not run here; asking once more`,
       );
-      if (resp.toolCalls.length === 0) messages.push({ role: "user", content: TOOL_CALL_NOT_RUN_PROMPT });
+      if (replyCalls.length === 0) messages.push({ role: "user", content: TOOL_CALL_NOT_RUN_PROMPT });
       resp = await runTextCall(step, Date.now());
     }
     const markup = splitToolCallMarkup(resp.text);
@@ -186,7 +183,7 @@ export async function runAgentLoop(opts: {
       );
     }
     // Calls in the reply were not run, so the reply is its text alone.
-    return { ...resp, type: "text", text: markup.text, toolCalls: [] };
+    return { ...resp, type: "text", text: markup.text, toolCalls: [], truncatedToolCalls: undefined };
   }
 
   /** One LLM call of a text step, appended to the history as sent back and counted in the stats.
@@ -201,7 +198,8 @@ export async function runAgentLoop(opts: {
     const resp = await streamLlmCall(tools, step === "summary");
     const llmMs = Date.now() - llmStart;
     messages.push(assistantMessageFrom(resp));
-    for (const call of resp.toolCalls) {
+    const replyCalls = allReplyToolCalls(resp);
+    for (const call of replyCalls) {
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: TOOL_CALL_NOT_RUN_PROMPT });
     }
     const tokIn = resp.usage?.inputTokens ?? 0;
@@ -211,6 +209,7 @@ export async function runAgentLoop(opts: {
     stats.totalOutputTokens += tokOut;
     stats.cachedInputTokens += resp.usage?.cachedInputTokens ?? 0;
     stats.cacheCreationTokens += resp.usage?.cacheCreationTokens ?? 0;
+    compactor.observeUsage(tokIn);
     if (contextWindow != null && tokIn > 0) {
       const utilization = tokIn / contextWindow;
       if (stats.peakUtilization == null || utilization > stats.peakUtilization) stats.peakUtilization = utilization;
@@ -226,7 +225,7 @@ export async function runAgentLoop(opts: {
     // misses were attributed per agent and step (docs/architecture-lessons.md #75).
     const cachedIn = resp.usage?.cachedInputTokens ?? 0;
     const cacheCreation = resp.usage?.cacheCreationTokens ?? 0;
-    const called = resp.toolCalls.map((tc) => tc.name).join("+");
+    const called = replyCalls.map((tc) => tc.name).join("+");
     log.info(
       { module: "AgentLoop" },
       `${ctx.agentId} ${label}: LLM ${(llmMs / 1000).toFixed(1)}s${called.length > 0 ? ` → ${called} (not run)` : ""} | ${tokIn.toLocaleString()} in (${cachedIn.toLocaleString()} cached) + ${tokOut.toLocaleString()} out`,
@@ -340,9 +339,6 @@ export async function runAgentLoop(opts: {
   // Monologue detection: track consecutive text-only steps (no tool calls)
   let consecutiveTextSteps = 0;
 
-  // Circuit breaker: consecutive compaction failures disable further attempts
-  let compactionFailures = 0;
-
   // Token budget hard cap: 80% of context window to prevent runaway agents
   const tokenBudget = contextWindow != null ? Math.floor(contextWindow * 0.8) : null;
 
@@ -450,15 +446,7 @@ export async function runAgentLoop(opts: {
     }
 
     const stepStart = Date.now();
-    const compacted = await compactMessages(messages, {
-      utilization: stats.peakUtilization,
-      summarizer: ctx.summarizer,
-      tracer: ctx.tracer,
-      signal: ctx.signal,
-      compactionFailures,
-    });
-    if (compacted) compactionFailures = 0;
-    else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
+    await compactor.compactIfNeeded(messages, ctx.signal);
     const llmStart = Date.now();
     const resp = await streamLlmCall(tools);
     const llmMs = Date.now() - llmStart;
@@ -471,6 +459,7 @@ export async function runAgentLoop(opts: {
     stats.totalOutputTokens += outputTokens;
     stats.cachedInputTokens += resp.usage?.cachedInputTokens ?? 0;
     stats.cacheCreationTokens += resp.usage?.cacheCreationTokens ?? 0;
+    compactor.observeUsage(inputTokens);
     if (contextWindow != null && inputTokens > 0) {
       const utilization = inputTokens / contextWindow;
       if (stats.peakUtilization == null || utilization > stats.peakUtilization) {
@@ -478,7 +467,9 @@ export async function runAgentLoop(opts: {
       }
     }
 
-    const toolSummary = resp.toolCalls.length > 0 ? resp.toolCalls.map((tc) => tc.name).join("+") : "(text)";
+    const truncatedCalls = resp.truncatedToolCalls ?? [];
+    const hasTruncatedCalls = truncatedCalls.length > 0;
+    const toolSummary = formatReplyToolSummary(resp);
     const cachedIn = resp.usage?.cachedInputTokens ?? 0;
     log.info(
       { module: "AgentLoop" },
@@ -504,7 +495,7 @@ export async function runAgentLoop(opts: {
     messages.push(assistantMessageFrom(resp));
 
     // No tool calls → agent finished with text (or monologue)
-    if (resp.toolCalls.length === 0) {
+    if (resp.toolCalls.length === 0 && !hasTruncatedCalls) {
       consecutiveTextSteps++;
 
       // DeepSeek can write a call into the text even when tools are sent, and the server then does
@@ -692,6 +683,16 @@ export async function runAgentLoop(opts: {
       }
     }
 
+    appendTruncatedToolErrors(
+      truncatedCalls,
+      messages,
+      toolNames,
+      consecutiveErrors,
+      ctx.agentId,
+      step + 1,
+      outputTokens,
+    );
+
     // Deferred consecutive-error injection: must be AFTER all tool responses to avoid
     // breaking the assistant(toolCalls) → tool response message sequence (LLM API requirement)
     const lastError = consecutiveErrors.at(-1);
@@ -724,7 +725,8 @@ export async function runAgentLoop(opts: {
     }
 
     // Todo-complete auto-termination: all items done/skipped → summary step → exit
-    if (ctx.todoState != null && ctx.todoState.isComplete()) {
+    // Skip auto-exit on a step that also had truncated tool calls so the model can see and retry them.
+    if (!hasTruncatedCalls && ctx.todoState != null && ctx.todoState.isComplete()) {
       if (!satisfiesRequiredAnyTools()) {
         messages.push({
           role: "user",
