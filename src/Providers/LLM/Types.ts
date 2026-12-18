@@ -70,11 +70,71 @@ export const llmToolResponseSchema = z.object({
   type: z.enum(["text", "tool_calls"]),
   text: z.string(),
   toolCalls: z.array(toolCallSchema),
+  /** Tool calls cut off when the model hit its output token limit (stopReason === "length").
+   *  Kept out of `toolCalls` so callers never execute partial arguments; stored with replay-safe
+   *  arguments ("{}") so history remains structurally valid across all providers. */
+  truncatedToolCalls: z.array(toolCallSchema).optional(),
   stopReason: z.string(),
   ...replayStateShape,
   usage: tokenUsageSchema.optional(),
 });
 export type LlmToolResponse = z.infer<typeof llmToolResponseSchema>;
+
+/** Every tool call in the reply (complete calls followed by any truncated ones). */
+export function allReplyToolCalls(resp: LlmToolResponse): ToolCall[] {
+  if (resp.truncatedToolCalls == null || resp.truncatedToolCalls.length === 0) return resp.toolCalls;
+  return [...resp.toolCalls, ...resp.truncatedToolCalls];
+}
+
+function isStrictJsonObject(raw: string): boolean {
+  try {
+    return toolArgsSchema.safeParse(JSON.parse(raw)).success;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeTruncatedCall(call: ToolCall, index: number): ToolCall {
+  return {
+    ...call,
+    id: call.id.length > 0 ? call.id : `truncated_call_${index}`,
+    arguments: "{}",
+  };
+}
+
+/**
+ * When a model hits its output token limit (`stopReason === "length"`), the final tool call
+ * (and any earlier call whose arguments fail strict JSON object parsing) may be incomplete.
+ * Moving those calls out of `toolCalls` into `truncatedToolCalls` prevents downstream callers
+ * from executing jsonrepair-patched or SDK partialParse-patched partial arguments, while keeping
+ * earlier completed tool calls runnable.
+ */
+export function splitTruncatedToolCalls(resp: LlmToolResponse): LlmToolResponse {
+  if (resp.stopReason !== "length" || resp.toolCalls.length === 0) return resp;
+  if (resp.truncatedToolCalls != null && resp.truncatedToolCalls.length > 0) return resp;
+
+  const complete: ToolCall[] = [];
+  const truncated: ToolCall[] = [];
+  const lastIdx = resp.toolCalls.length - 1;
+  for (let i = 0; i < resp.toolCalls.length; i++) {
+    const call = resp.toolCalls[i];
+    if (call == null) continue;
+    // The final call is always treated as truncated on a length stop: Anthropic's MessageStream
+    // runs partialParse on input_json_delta and Gemini returns parsed objects, so strict JSON
+    // parsing alone cannot detect truncation on the trailing call.
+    if (i === lastIdx || !isStrictJsonObject(call.arguments)) {
+      truncated.push(sanitizeTruncatedCall(call, truncated.length));
+    } else {
+      complete.push(call);
+    }
+  }
+  return {
+    ...resp,
+    type: complete.length > 0 ? "tool_calls" : "text",
+    toolCalls: complete,
+    truncatedToolCalls: truncated,
+  };
+}
 
 // ── Message Types ─────────────────────────────────────────────
 
@@ -97,11 +157,12 @@ export type ChatMessage = z.infer<typeof chatMessageSchema>;
  *  the message's fields, so replay state added to `replayStateShape` reaches the next request
  *  without any caller listing it. */
 export function assistantMessageFrom(resp: LlmToolResponse): ChatMessage {
+  const calls = allReplyToolCalls(resp);
   return assistantMessageSchema.parse({
     ...resp,
     role: "assistant",
     content: resp.text,
-    toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
+    toolCalls: calls.length > 0 ? calls : undefined,
   });
 }
 
