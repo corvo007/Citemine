@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ChevronsDown, ChevronsUp, FileText } from "lucide-react";
+import { AlertTriangle, ChevronsDown, ChevronsUp, FileText, Loader2 } from "lucide-react";
 import { Badge, IconButton, Segmented, cn } from "@/Components/Ui";
 import { RecordCard, recordCardTitle } from "@/Components/DomainReferenceCards";
 import { SettingsLink } from "@/Components/SettingsLink";
@@ -25,6 +25,7 @@ import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } f
 import { sharedAspects } from "./Aspects";
 import type { ConceptGroups } from "./Concepts";
 import { UnreadFold, evidenceRows, isUnread, rowIndex } from "./UnreadEvidence";
+import { isMissingStage1Rationale } from "./useExplainPassages";
 
 export type EvidenceFilter = "all" | "fulltext" | "structured";
 
@@ -53,6 +54,8 @@ export function EvidencePanel({
   showQuotes = true,
   onExpandUnread,
   explainingUnread = false,
+  onExplainMissing,
+  explainingMissing = false,
 }: {
   /** Every passage and record on the page, sorted by rank. */
   evidence: CitedEvidence[];
@@ -88,9 +91,17 @@ export function EvidencePanel({
   onExpandUnread?: () => void;
   /** Whether Stage 2 on-demand unread explanation is currently streaming. */
   explainingUnread?: boolean;
+  /** Called when the user asks to complete Stage 1 rationales truncated by the post-answer grace limit. */
+  onExplainMissing?: () => void;
+  /** Whether Stage 2 on-demand explanation for missing Stage 1 passages is currently streaming. */
+  explainingMissing?: boolean;
 }) {
   const { t } = useTranslation();
   const arriving = useArrivingIds(evidence);
+  const pendingMissingCount = useMemo(
+    () => evidence.filter((item) => isMissingStage1Rationale(item, followUpFromRank)).length,
+    [evidence, followUpFromRank],
+  );
   const filtered = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
   // Sentence functions the classifier labelled in the listed passages: each with a passage count, and the
   // reader's picks among them. A pick whose function the list no longer has does nothing.
@@ -327,7 +338,14 @@ export function EvidencePanel({
           className="border-b border-line bg-surface-2 px-3"
         />
       )}
-      {rationaleNotice != null && <RationaleNotice notice={rationaleNotice} />}
+      {rationaleNotice != null && (
+        <RationaleNotice
+          notice={rationaleNotice}
+          pendingMissingCount={pendingMissingCount}
+          onExplainMissing={onExplainMissing}
+          explainingMissing={explainingMissing}
+        />
+      )}
       {aspects.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-1.5 text-[11px] text-muted">
           <span className="mr-0.5">{t("search.questionAspects")}</span>
@@ -405,8 +423,19 @@ export function EvidencePanel({
  * not all of them (how many, and a failed call's error; passages the model left out carry none).
  * The run keeps it, so a reopened run shows it too.
  */
-function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {
+function RationaleNotice({
+  notice,
+  pendingMissingCount,
+  onExplainMissing,
+  explainingMissing,
+}: {
+  notice: EvidenceRationaleNotice;
+  pendingMissingCount: number;
+  onExplainMissing?: () => void;
+  explainingMissing: boolean;
+}) {
   const { t } = useTranslation();
+  if (notice.code === "evidence_rationale_timed_out" && pendingMissingCount === 0) return null;
   return (
     <div
       role="status"
@@ -417,11 +446,25 @@ function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {
       <p className="min-w-0 flex-1 break-words">
         {notice.code === "evidence_rationale_unavailable"
           ? t("progress.evidenceRationaleUnavailable")
-          : notice.error != null
-            ? t("progress.evidenceRationaleFailed", { count: notice.count, error: notice.error })
-            : t("progress.evidenceRationalePartial", { count: notice.count })}
+          : notice.code === "evidence_rationale_timed_out"
+            ? t("progress.evidenceRationaleTimedOut", { count: pendingMissingCount })
+            : notice.error != null
+              ? t("progress.evidenceRationaleFailed", { count: notice.count, error: notice.error })
+              : t("progress.evidenceRationalePartial", { count: notice.count })}
       </p>
       {notice.code === "evidence_rationale_unavailable" && <SettingsLink section="roles" variant="inline" />}
+      {notice.code === "evidence_rationale_timed_out" && onExplainMissing != null && (
+        <button
+          type="button"
+          data-testid="explain-missing-button"
+          disabled={explainingMissing}
+          onClick={onExplainMissing}
+          className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-ink hover:underline disabled:opacity-60"
+        >
+          {explainingMissing && <Loader2 size={13} className="animate-spin" />}
+          {t(explainingMissing ? "search.explainingUnread" : "search.explainMissing")}
+        </button>
+      )}
     </div>
   );
 }

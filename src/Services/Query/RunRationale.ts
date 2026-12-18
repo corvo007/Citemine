@@ -6,7 +6,12 @@ import { type PipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { recordRunStage } from "@/Lib/Telemetry/RunAccumulator";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { TokenUsage } from "@/Providers/LLM/Types";
-import { getQueryWithContexts, setQueryConcepts, setQueryRationaleNotice } from "@/Services/Query/QueryRepository";
+import {
+  getQueryWithContexts,
+  listPassagesToExplain,
+  setQueryConcepts,
+  setQueryRationaleNotice,
+} from "@/Services/Query/QueryRepository";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { getSettings } from "@/Services/Settings";
 import { type EvidenceConcepts, type EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
@@ -53,7 +58,13 @@ function notify(pipeline: PipelineContext, queryId: string, write: SseWriter, no
           metrics: { count: notice.count },
           ...(notice.error != null ? { error: notice.error } : {}),
         }
-      : notice,
+      : notice.code === "evidence_rationale_timed_out"
+        ? {
+            code: notice.code,
+            message: notice.message,
+            metrics: { count: notice.count },
+          }
+        : notice,
   );
 }
 
@@ -138,12 +149,19 @@ export function startRunRationale(input: {
       } catch (err) {
         explainFailed = true;
         if (options?.graceSignal?.aborted === true && input.signal?.aborted !== true) {
+          const remaining = listPassagesToExplain(input.queryId, count, {
+            onlyReadByAnswer: options.onlyReadByAnswer,
+            onlyUnexplained: true,
+          }).length;
+          if (remaining === 0) {
+            explainFailed = false;
+            return;
+          }
           span.setStatus("degraded");
           notify(pipeline, input.queryId, input.write, {
-            code: "evidence_rationale_failed",
-            message: "Background passage explanations timed out after answering; expand passages to explain on demand",
-            count,
-            error: null,
+            code: "evidence_rationale_timed_out",
+            message: `${remaining} passages read by the answer were not explained before the post-answer time limit; request missing explanations on demand`,
+            count: remaining,
           });
           return;
         }
@@ -159,8 +177,10 @@ export function startRunRationale(input: {
 }
 
 /**
- * Stage 2 on-demand explanation for saved passages that were deferred during Stage 1
- * (e.g. unread tail passages revealed when the user expands the unread fold).
+ * Stage 2 on-demand explanation for saved passages:
+ * - `"unread"`: collapsed unread tail passages (`readByAnswer === false`) revealed when the user expands the fold.
+ * - `"missing"`: Stage 1 passages still lacking a rationale (passages the answer read in answer mode,
+ *   or all unexplained passages in list-only runs), leaving the collapsed unread tail untouched.
  */
 export async function explainSavedPassages(input: {
   queryId: string;
@@ -173,7 +193,7 @@ export async function explainSavedPassages(input: {
   const settings = getSettings();
   const config = canExplain(settings.llm.judge) ? settings.llm.judge : null;
   if (config == null) {
-    if (query.rationaleNotice == null) {
+    if (query.rationaleNotice == null || input.scope === "missing") {
       const notice: EvidenceRationaleNotice = {
         code: "evidence_rationale_unavailable",
         message: "No judge model configured; passages are listed without explanations",
@@ -185,9 +205,11 @@ export async function explainSavedPassages(input: {
   }
 
   const cited = resolvePaperMentions(query.mentions, "skip");
+  const hasReadPassages = !query.listOnly && query.contexts.some((ctx) => ctx.readByAnswer === true);
   const outcome = await explainEvidence({
     queryId: input.queryId,
     count: query.contexts.length,
+    onlyReadByAnswer: input.scope === "missing" && hasReadPassages,
     onlyUnread: input.scope === "unread",
     onlyUnexplained: true,
     concurrency: settings.retrieval.judgeConcurrency,

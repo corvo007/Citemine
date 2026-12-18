@@ -25,14 +25,12 @@ export class ThreadNumbering {
   private readonly reportNumberById = new Map<string, number>();
   private lastNumber = 0;
 
-  /** A passage on the page, numbered `rank`. A context id is ctx-<objectId>. */
-  reservePassage(contextId: string, rank: number): void {
-    this.reserve(contextId.replace(/^ctx-/u, ""), contextId, rank);
-  }
-
-  /** A record an earlier follow-up found, numbered `rank`. */
-  reserveRecord(canonicalId: string, rank: number): void {
-    this.reserve(canonicalId, canonicalId, rank);
+  /**
+   * A passage or record already on the page, numbered `rank`. The tools key it by the id the answer
+   * cites: a passage's objectId is its context id (`ctx-…`, see `generateId`), a record's is its canonical id.
+   */
+  reserveOnPage(contextId: string, rank: number): void {
+    this.reserve(contextId, contextId, rank);
   }
 
   /** A record the report cites as [refNum]: the model sees it under that number, the answer cites [refNum]. */

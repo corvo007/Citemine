@@ -119,7 +119,9 @@ it("says above the list why passages carry no explanation, with the way to the m
   expect(failed).toHaveTextContent("5 条证据相关性分析失败：AuthError: bad key");
   expect(within(failed).queryByRole("link")).toBeNull();
 
-  page.rerender(view({ code: "evidence_rationale_failed", message: "Could not explain 1 of 67", count: 1, error: null }));
+  page.rerender(
+    view({ code: "evidence_rationale_failed", message: "Could not explain 1 of 67", count: 1, error: null }),
+  );
   expect(screen.getByTestId("evidence-rationale-notice")).toHaveTextContent("模型未对 1 条证据返回相关性说明");
 });
 
@@ -484,4 +486,64 @@ it("triggers onExpandUnread when unread passages are unfolded and shows explaini
 
   page.rerender(view(true));
   expect(screen.getByTestId("unread-evidence-explaining")).toHaveTextContent("正在判读…");
+});
+
+it("shows the live missing read count on grace timeout, triggers onExplainMissing, and hides once all read passages are explained", () => {
+  const onExplainMissing = vi.fn();
+  const rationale = {
+    aspects: ["mechanism"],
+    relevance: "direct" as const,
+    explanation: "Explained.",
+    quote: null,
+    quoteHeader: null,
+    evidenceTags: [],
+  };
+  // Ranks 1-3: readByAnswer=true (1 explained, 2 missing); rank 4: unread tail (missing); rank 5: follow-up (missing).
+  const initial = evidence(5).map((item, i) => ({
+    ...item,
+    readByAnswer: i < 3 ? true : i === 3 ? false : null,
+    rationale: i === 0 ? rationale : undefined,
+  }));
+  const notice: EvidenceRationaleNotice = {
+    code: "evidence_rationale_timed_out",
+    message: "2 passages read by the answer were not explained before the post-answer time limit",
+    count: 2,
+  };
+  const view = (shown: EvidenceEvent[], explainingMissing = false) => (
+    <MemoryRouter>
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>
+        <EvidencePanel
+          evidence={shown}
+          followUpFromRank={4}
+          filter="all"
+          onFilterChange={vi.fn()}
+          running={false}
+          highlighted={() => false}
+          onOpen={vi.fn()}
+          rationaleNotice={notice}
+          onExplainMissing={onExplainMissing}
+          explainingMissing={explainingMissing}
+        />
+      </VirtuosoMockContext.Provider>
+    </MemoryRouter>
+  );
+
+  const page = render(view(initial));
+  const banner = screen.getByTestId("evidence-rationale-notice");
+  expect(banner).toHaveTextContent("回答结束后，仍有 2 条已读证据未完成相关性分析");
+  const button = screen.getByTestId("explain-missing-button");
+  expect(button).toHaveTextContent("补齐判读");
+  expect(button).toBeEnabled();
+
+  fireEvent.click(button);
+  expect(onExplainMissing).toHaveBeenCalledTimes(1);
+
+  page.rerender(view(initial, true));
+  expect(screen.getByTestId("explain-missing-button")).toHaveTextContent("正在判读…");
+  expect(screen.getByTestId("explain-missing-button")).toBeDisabled();
+
+  // Once the remaining read passages receive rationales, the notice disappears even while unread & follow-up lack them.
+  const completed = initial.map((item, i) => (i < 3 ? { ...item, rationale } : item));
+  page.rerender(view(completed, false));
+  expect(screen.queryByTestId("evidence-rationale-notice")).toBeNull();
 });

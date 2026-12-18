@@ -61,6 +61,13 @@ export const evidenceRationaleNoticeSchema = z.discriminatedUnion("code", [
     /** The first failed batch's error. */
     error: z.string().nullable(),
   }),
+  /** Stage 1 judging hit the post-answer grace limit; the remaining read passages can be explained on demand. */
+  z.object({
+    code: z.literal("evidence_rationale_timed_out"),
+    message: z.string(),
+    /** Passages in Stage 1's scope still without an explanation when the grace window ended. */
+    count: z.number().int().positive(),
+  }),
 ]);
 export type EvidenceRationaleNotice = z.infer<typeof evidenceRationaleNoticeSchema>;
 
