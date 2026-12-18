@@ -5,6 +5,7 @@ import { normalizeSseMessage, type SseEnvelope } from "@/Lib/Sse/Events";
 import { SSE_EVENT_CONSUMERS } from "@/Lib/Sse/EventRegistry";
 import { useAuthStore } from "@/Stores/AuthStore";
 import type { FollowUpBody, QueryRequest } from "@/Lib/Api/Types";
+import type { ExplainQueryScope } from "@/Types/Query";
 import { querySnapshotSchema } from "@/Types/QueryReplay";
 import type { ZoteroAction } from "@/Types/Zotero";
 
@@ -72,9 +73,9 @@ export function regenerateFollowUp(queryId: string, followUpId: string, handlers
   return postStream(path, undefined, handlers);
 }
 
-/** Stage 2 on-demand relevance explanation for deferred unread or unexplained passages. */
-export function streamExplainUnread(queryId: string, handlers: SseHandlers): Promise<void> {
-  return postStream(`/api/queries/${encodeURIComponent(queryId)}/explain`, { scope: "unread" }, handlers);
+/** Stage 2 on-demand relevance explanation for deferred unread or unexplained Stage 1 passages. */
+export function streamExplainPassages(queryId: string, scope: ExplainQueryScope, handlers: SseHandlers): Promise<void> {
+  return postStream(`/api/queries/${encodeURIComponent(queryId)}/explain`, { scope }, handlers);
 }
 
 function postStream(

@@ -62,6 +62,7 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   ocr_provider_failed: "progress.ocrProviderFailed",
   evidence_rationale_unavailable: "progress.evidenceRationaleUnavailable",
   evidence_rationale_failed: "progress.evidenceRationaleFailed",
+  evidence_rationale_timed_out: "progress.evidenceRationaleTimedOut",
   answer_truncated: "progress.answerTruncated",
   zotero_items: "progress.zoteroItems",
   zotero_changes: "progress.zoteroChanges",
@@ -109,9 +110,11 @@ export function progressMessage(data: Record<string, unknown>): UiMessage {
   const code = progressCodeSchema.safeParse(data.code);
   const error = typeof data.error === "string" ? data.error : "";
   if (code.success) {
-    const metrics = Object.fromEntries(Object.entries(asRecord(data.metrics)).filter(
-      (entry): entry is [string, string | number] => typeof entry[1] === "string" || typeof entry[1] === "number",
-    ));
+    const metrics = Object.fromEntries(
+      Object.entries(asRecord(data.metrics)).filter(
+        (entry): entry is [string, string | number] => typeof entry[1] === "string" || typeof entry[1] === "number",
+      ),
+    );
     // Passages the model left without a note come with no error to show.
     const key =
       code.data === "evidence_rationale_failed" && error === ""

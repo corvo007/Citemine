@@ -6,7 +6,10 @@ describe("query reducer", () => {
     const message = "[QuickSearch/planning] [LLM · SiliconFlow] 401 status code (no body)";
     const rejected = reduceQueryEvent(initialQueryRunState, { type: "error", data: { message, code: "AUTH_ERROR" } });
     expect(rejected.error).toEqual({ key: "errors.providerAuth", values: { detail: message } });
-    const other = reduceQueryEvent(initialQueryRunState, { type: "error", data: { message: "boom", code: "PROVIDER_ERROR" } });
+    const other = reduceQueryEvent(initialQueryRunState, {
+      type: "error",
+      data: { message: "boom", code: "PROVIDER_ERROR" },
+    });
     expect(other.error).toBe("boom");
   });
 
@@ -17,7 +20,10 @@ describe("query reducer", () => {
     });
     expect(restarted).toMatchObject({ cancelled: true, done: true, statusStep: "interrupted" });
     expect(restarted.statusDetail).toEqual({ key: "search.interrupted" });
-    const byUser = reduceQueryEvent(initialQueryRunState, { type: "status", data: { step: "cancelled", detail: "", reason: null } });
+    const byUser = reduceQueryEvent(initialQueryRunState, {
+      type: "status",
+      data: { step: "cancelled", detail: "", reason: null },
+    });
     expect(byUser).toMatchObject({ cancelled: true, statusStep: "cancelled" });
   });
 
@@ -64,10 +70,13 @@ describe("query reducer", () => {
         media: [],
       },
     });
-    const replay = reduceQueryEvent({ ...second, answer: "stale" }, {
-      type: "answer_delta",
-      data: { text: "fresh", replay: true },
-    });
+    const replay = reduceQueryEvent(
+      { ...second, answer: "stale" },
+      {
+        type: "answer_delta",
+        data: { text: "fresh", replay: true },
+      },
+    );
 
     expect(replay.evidence).toHaveLength(1);
     expect(replay.evidence[0]?.summary).toBe("new");
@@ -148,8 +157,22 @@ describe("query reducer", () => {
       error: "AuthError: invalid key",
     });
     // A malformed event leaves what the run already showed.
-    expect(reduceQueryEvent(replay, { type: "evidence_rationale_notice", data: { code: "other" } }).rationaleNotice).toBe(
-      replay.rationaleNotice,
-    );
+    expect(
+      reduceQueryEvent(replay, { type: "evidence_rationale_notice", data: { code: "other" } }).rationaleNotice,
+    ).toBe(replay.rationaleNotice);
+
+    const timedOut = reduceQueryEvent(initialQueryRunState, {
+      type: "evidence_rationale_notice",
+      data: {
+        code: "evidence_rationale_timed_out",
+        message: "3 passages read by the answer were not explained before the post-answer time limit",
+        count: 3,
+      },
+    });
+    expect(timedOut.rationaleNotice).toEqual({
+      code: "evidence_rationale_timed_out",
+      message: "3 passages read by the answer were not explained before the post-answer time limit",
+      count: 3,
+    });
   });
 });

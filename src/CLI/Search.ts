@@ -125,7 +125,7 @@ export function registerSearchCommands(program: Command): void {
               const hint =
                 notice.code === "evidence_rationale_unavailable"
                   ? " — choose one with 'citemine settings set llm judge <model id>'"
-                  : notice.error != null
+                  : notice.code === "evidence_rationale_failed" && notice.error != null
                     ? `: ${notice.error}`
                     : "";
               out(`${Y}Note:${X} ${notice.message}${hint}`);

@@ -14,6 +14,7 @@ export const progressStrings = {
     evidenceRationaleUnavailable: "「证据判读」角色无可用模型（未配置或对应服务已停用），本次不生成相关性说明。",
     evidenceRationaleFailed: "{{count}} 条证据相关性分析失败：{{error}}",
     evidenceRationalePartial: "模型未对 {{count}} 条证据返回相关性说明",
+    evidenceRationaleTimedOut: "回答结束后，仍有 {{count}} 条已读证据未完成相关性分析",
     answerTruncated: "回答达到模型输出上限而被截断，可在设置中调大最大输出 Token",
     providerResults: "新增 {{count}} 篇",
     providerFailed: "检索失败：{{error}}",
@@ -92,7 +93,8 @@ export const progressStrings = {
     vectorsWithdrawn: "Not all its vectors were written; withdrawn from the library, its abstract is cited instead",
     started: "Search started",
     reconnected: "Reconnected",
-    keywordOnlyIndexMismatch: "Vector index does not match current embedding settings; falling back to keyword search until rebuilt",
+    keywordOnlyIndexMismatch:
+      "Vector index does not match current embedding settings; falling back to keyword search until rebuilt",
     queryEmbeddingFailed: "Failed to embed query; falling back to keyword search",
     vectorSearchFailed: "Vector search failed; falling back to keyword search",
     keywordSearchFailed: "Keyword search failed; falling back to vector search",
@@ -123,6 +125,8 @@ export const progressStrings = {
       "No usable model is available for the Evidence Judge role (unconfigured or service disabled); relevance notes were skipped.",
     evidenceRationaleFailed: "Relevance analysis failed for {{count}} passages: {{error}}",
     evidenceRationalePartial: "The model returned no relevance explanation for {{count}} passages",
+    evidenceRationaleTimedOut:
+      "{{count}} passages read by the answer were not explained before the post-answer time limit",
     answerTruncated: "The answer reached the model's output token limit and was cut short",
   },
 } as const;
