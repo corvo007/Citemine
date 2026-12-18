@@ -20,14 +20,13 @@ import { TodoState } from "@/Services/Query/DeepResearch/TodoState";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { QueryFilters } from "@/Types/Query";
-import { jsonrepair } from "jsonrepair";
+import { parseLlmJson } from "@/Lib/Models/LlmJson";
 import type { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import type { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
 import { type DrEventEmitter } from "@/Services/Query/DeepResearch/DrEventRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
-import { stripMarkdownFences } from "@/Services/Query/DeepResearch/Redecompose";
 import { queryDomainSchema } from "@/Types/Query";
 import { recordRunPlan } from "@/Lib/Telemetry/RunAccumulator";
 import { normalizeSubfield } from "@/Lib/Telemetry/Sanitize";
@@ -139,22 +138,17 @@ export async function runCoordinator(
     }
   }
 
-  // Fallback: parse decomposition from final text (strip markdown fences if present)
+  // Fallback: parse decomposition from final text (handles markdown fences and leading prose)
   if (result.lastResponse?.text != null && result.lastResponse.text.length > 0) {
-    const raw = stripMarkdownFences(result.lastResponse.text);
-    try {
-      const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
-      if (parsed.success) {
-        recordRunPlan(queryId, {
-          domain: parsed.data.domain,
-          subfield: normalizeSubfield(parsed.data.subfield),
-          sourceLanguage,
-          hasFilters,
-        });
-        return { tasks: parsed.data.subQuestions, coordinatorHandoff };
-      }
-    } catch {
-      /* JSON parse failure, fall through */
+    const parsed = parseLlmJson(result.lastResponse.text, decompositionResultSchema);
+    if (parsed != null) {
+      recordRunPlan(queryId, {
+        domain: parsed.domain,
+        subfield: normalizeSubfield(parsed.subfield),
+        sourceLanguage,
+        hasFilters,
+      });
+      return { tasks: parsed.subQuestions, coordinatorHandoff };
     }
   }
 

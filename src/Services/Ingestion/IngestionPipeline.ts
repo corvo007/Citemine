@@ -1,5 +1,6 @@
 import pMap from "p-map";
-import { cleanupFailedWork, cleanupLanceDbForWorks, type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
+import { cleanupFailedWork, type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
+import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { startEmbedRun, type EmbedFlusherStats, type EmbedRun } from "@/Services/Ingestion/EmbedFlusher";
 import { getWorkEmbeddingStatus, updateAcquisitionMetadata } from "@/Services/Ingestion/IngestionRepository";
 import { discardStagedPdf } from "@/Services/Ingestion/ContentStore";

@@ -15,11 +15,10 @@ import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
-import { resolveResource } from "@/Lib/Paths";
+import { resolveDataDir, resolveResource } from "@/Lib/Paths";
 
-const CACHE_PATH = join(DATA_DIR, "model_capabilities.json");
+const CACHE_PATH = join(resolveDataDir(), "model_capabilities.json");
 // Resolve bundle relative to this module, not process.cwd() — the daemon
 // spawns with arbitrary cwd and packaging will move the binary out of repo root.
 const BUNDLE_PATH = resolveResource("model_capabilities.json");

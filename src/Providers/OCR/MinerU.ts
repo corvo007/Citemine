@@ -2,12 +2,12 @@ import type { ContentRegion } from "@/Types/Retrieval";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { postProcessOnlineRegions } from "./PostProcessor";
-import { withRetry } from "@/Lib/Concurrency/Retry";
+import { abortableSleep, withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./Types";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { DATA_DIR } from "@/DB/Client";
+import { deriveMediaDir } from "./MediaDir";
 import { mkdirSync, existsSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { z } from "zod";
@@ -86,7 +86,7 @@ export async function parsePdfWithMineru(
   signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
   // 1. Request upload URL
-  const { batch_id, file_urls } = await requestUploadUrl(apiUrl, token, pdfPath, modelVersion);
+  const { batch_id, file_urls } = await requestUploadUrl(apiUrl, token, pdfPath, modelVersion, signal);
   const uploadUrl = file_urls[0];
   if (uploadUrl === undefined) {
     throw new Error("[MinerU] No upload URL returned");
@@ -129,6 +129,7 @@ async function requestUploadUrl(
   token: string,
   pdfPath: string,
   modelVersion: string,
+  signal?: AbortSignal,
 ): Promise<BatchUploadData> {
   const fileName = basename(pdfPath);
 
@@ -143,6 +144,7 @@ async function requestUploadUrl(
       model_version: modelVersion,
     }),
     timeout: 15_000,
+    signal,
   });
 
   if (!response.ok) {
@@ -184,6 +186,7 @@ async function pollUntilDone(
     const response = await http.fetch(`${apiUrl}/extract-results/batch/${batchId}`, {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 15_000,
+      signal,
     });
 
     if (!response.ok) {
@@ -209,7 +212,7 @@ async function pollUntilDone(
     }
 
     // Still processing — wait before next poll
-    await sleep(POLL_INTERVAL_MS);
+    await abortableSleep(POLL_INTERVAL_MS, signal);
   }
 
   throw new Error(`[MinerU] Polling timed out after ${(MAX_POLL_ATTEMPTS * POLL_INTERVAL_MS) / 1000}s`);
@@ -294,8 +297,7 @@ async function downloadAndExtractMarkdown(
   const files = unzipSync(zipBuffer);
 
   // Extract images
-  const pdfBase = basename(pdfPath).replace(/\.pdf$/i, "");
-  const mediaDir = join(DATA_DIR, "media", pdfBase);
+  const mediaDir = deriveMediaDir(pdfPath);
   const imageMap = new Map<string, string>();
   if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });
 
@@ -364,14 +366,4 @@ async function downloadAndExtractMarkdown(
   }
 
   return { markdown, imageMap, metadata };
-}
-
-// --- Markdown → ContentRegion[] ─────────────────────────────
-//
-// MinerU's Markdown is already paragraph-merged, dehyphenated, and in reading order.
-// We split by sections (## headings) — each heading + following paragraphs = one region.
-// Tables and images are extracted as separate regions.
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

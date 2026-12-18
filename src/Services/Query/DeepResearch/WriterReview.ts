@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Writer phases 5–6: the independent reviewer and two-step per-section targeted revision. */
 
 import pMap from "p-map";
@@ -55,6 +54,7 @@ import {
   type RevisionPlan,
   type SectionEditTask,
 } from "@/Types/ReviewPlan";
+import { parseLlmJsonRecord } from "@/Lib/Models/LlmJson";
 import { extractCanonicalCitationIds, remapShortCitations } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
@@ -366,9 +366,11 @@ export function buildCodeOnlySectionTasks(
 
   const tasks: ResolvedSectionEditTask[] = [];
   for (const [sectionIndex, items] of [...issuesBySection.entries()].sort((a, b) => a[0] - b[0])) {
+    const sectionTitle = expectedTitles[sectionIndex] ?? sections[sectionIndex]?.title;
+    if (sectionTitle == null) continue;
     tasks.push({
       sectionIndex,
-      sectionTitle: expectedTitles[sectionIndex] ?? sections[sectionIndex]!.title,
+      sectionTitle,
       issueIds: items.map((item) => item.id),
       instructions: items.map((item) => `- [${item.id}] Fix code-level blocking finding: ${item.text}`).join("\n"),
       allowedBlockRemovals: [],
@@ -391,9 +393,11 @@ function resolveAndMergePlannerTasks(
         `Unknown sectionTitle "${task.sectionTitle}" in sectionTasks. Each task must match one of: ${expectedTitles.join(" | ")}`,
       );
     }
+    const sectionTitle = expectedTitles[found] ?? sections[found]?.title;
+    if (sectionTitle == null) continue;
     resolved.push({
       sectionIndex: found,
-      sectionTitle: expectedTitles[found] ?? sections[found]!.title,
+      sectionTitle,
       issueIds: task.issueIds,
       instructions: task.instructions,
       allowedBlockRemovals: task.allowedBlockRemovals,
@@ -404,21 +408,13 @@ function resolveAndMergePlannerTasks(
 
 function tryExtractPlanJsonFromText(text: string | undefined): RevisionPlan | null {
   if (text == null || !text.includes("dispositions")) return null;
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/u.exec(text)?.[1];
-  const candidates = [fenced, text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)].filter(
-    (s): s is string => s != null && s.trim().startsWith("{"),
-  );
-  for (const candidate of candidates) {
-    try {
-      const parsed = JSON.parse(candidate) as unknown;
-      if (parsed != null && typeof parsed === "object" && !Array.isArray(parsed)) {
-        return readRevisionPlan(parsed as Record<string, unknown>);
-      }
-    } catch {
-      // Ignore unparseable candidate.
-    }
+  const parsed = parseLlmJsonRecord(text);
+  if (parsed == null) return null;
+  try {
+    return readRevisionPlan(parsed);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 function synthesizeFallbackPlan(
@@ -462,7 +458,8 @@ function synthesizeFallbackPlan(
     if (targetIndices.size === 0 && sections.length > 0) targetIndices.add(sections.length - 1);
 
     for (const secIdx of targetIndices) {
-      const title = expectedTitles[secIdx] ?? sections[secIdx]!.title;
+      const title = expectedTitles[secIdx] ?? sections[secIdx]?.title;
+      if (title == null) continue;
       const comparable = comparableFigureTitle(title);
       const allowedBlockRemovals: AllowedBlockRemoval[] = [
         ...(tableIssueSections.has(comparable) ? (["table"] as const) : []),
@@ -499,10 +496,12 @@ function formatCoordinatorReferencedEvidence(
   shortTags: ShortTagRegistry,
   evidenceRegistry: ReadonlyMap<string, DrEvidenceItem>,
 ): string {
-  const inSection = new Set([...sectionText.matchAll(/\[(E\d+)\]/gu)].map((m) => m[1]!));
-  const inTask = [...new Set([...instructions.matchAll(/\[(E\d+)\]/gu)].map((m) => m[1]!))].filter(
-    (tag) => !inSection.has(tag),
+  const inSection = new Set(
+    [...sectionText.matchAll(/\[(E\d+)\]/gu)].map((m) => m[1]).filter((tag): tag is string => tag != null),
   );
+  const inTask = [
+    ...new Set([...instructions.matchAll(/\[(E\d+)\]/gu)].map((m) => m[1]).filter((tag): tag is string => tag != null)),
+  ].filter((tag) => !inSection.has(tag));
   if (inTask.length === 0) return "";
 
   const tagToCanonical = shortTags.toCanonicalMap();

@@ -14,8 +14,8 @@ import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./Types";
 import { mkdirSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { DATA_DIR } from "@/DB/Client";
+import { basename } from "node:path";
+import { deriveMediaDir } from "./MediaDir";
 import { log } from "@/Lib/Logger";
 import { responseError } from "@/Lib/Errors/ResponseError";
 
@@ -228,9 +228,4 @@ async function saveImages(
   }
 
   return localImages;
-}
-
-function deriveMediaDir(pdfPath: string): string {
-  const baseName = basename(pdfPath).replace(/\.pdf$/i, "");
-  return join(DATA_DIR, "media", baseName);
 }
