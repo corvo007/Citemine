@@ -131,7 +131,7 @@ function findAll(nodes: XmlNode[], tag: string, out: XmlNode[] = []): XmlNode[] 
 
 const BLOCK_TAGS = new Set(["paragraph", "title", "item", "tr", "caption", "section", "list", "table"]);
 
-function textOf(nodes: XmlNode[]): string {
+function textOf(nodes: XmlNode[], inCell = false): string {
   let out = "";
   for (const node of nodes) {
     const text = node["#text"];
@@ -142,8 +142,13 @@ function textOf(nodes: XmlNode[]): string {
     const tag = tagOf(node);
     // Highlights excerpts repeat the full section text in summary form.
     if (tag === "code" || tag === "id" || tag === "effectiveTime" || tag === "excerpt") continue;
-    const inner = textOf(childrenOf(node));
-    out += tag != null && BLOCK_TAGS.has(tag) ? `\n${inner}\n` : tag === "td" || tag === "th" ? ` ${inner} ` : inner;
+    if (tag === "br") {
+      out += inCell ? " " : "\n";
+      continue;
+    }
+    const isCell = tag === "td" || tag === "th";
+    const inner = textOf(childrenOf(node), inCell || isCell);
+    out += tag != null && BLOCK_TAGS.has(tag) ? `\n${inner}\n` : isCell ? ` ${inner} ` : inner;
   }
   return out;
 }

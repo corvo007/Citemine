@@ -13,17 +13,20 @@ import type { ContentRegion } from "@/Types/Retrieval";
 import { readFileSync, existsSync } from "node:fs";
 import { resolveResource } from "@/Lib/Paths";
 
-// ── CJK detection ───────────────────────────────────────────
+// ── CJK boundary spacing ────────────────────────────────────
 
-const CJK_RE = /[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/;
+/** Scripts written without inter-word spaces (Han ideographs, Hiragana, Katakana). Korean Hangul uses spaces. */
+const CJK_NO_SPACE_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u309f\u30a0-\u30ff\u{20000}-\u{2ebef}]/u;
+/** Fullwidth CJK punctuation already carries built-in spacing around adjacent text (W3C CLReq / JLReq). */
+const CJK_PUNCT_RE = /[\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]/u;
 
-function isCjkDominant(text: string): boolean {
-  if (text.length === 0) return false;
-  let cjk = 0;
-  for (const ch of text) {
-    if (CJK_RE.test(ch)) cjk++;
-  }
-  return cjk / text.length > 0.3;
+function lineJoinSeparator(current: string, nextLine: string): string {
+  const lastChar = [...current].at(-1);
+  const firstChar = [...nextLine].at(0);
+  if (lastChar == null || firstChar == null) return " ";
+  if (CJK_PUNCT_RE.test(lastChar) || CJK_PUNCT_RE.test(firstChar)) return "";
+  if (CJK_NO_SPACE_RE.test(lastChar) && CJK_NO_SPACE_RE.test(firstChar)) return "";
+  return " ";
 }
 
 // ── Dehyphenation ───────────────────────────────────────────
@@ -269,8 +272,8 @@ function shouldDehyphenate(before: string, after: string, evidence: HyphenEviden
 
 /**
  * Assemble a ContentRegion's lines into final content text.
- * CJK lines: no space between lines. Western: space between lines.
- * Handles dehyphenation at line boundaries.
+ * Spacing and dehyphenation are decided per line boundary: adjacent Han/Kana characters or CJK
+ * punctuation join without a space, while Western-to-Western and mixed boundaries join with a space.
  */
 export function assembleRegionText(region: ContentRegion, evidence: HyphenEvidence): string {
   if (region.lines.length === 0) return region.content;
@@ -278,14 +281,13 @@ export function assembleRegionText(region: ContentRegion, evidence: HyphenEviden
   const texts = region.lines.map((l) => l.text.trim()).filter((t) => t.length > 0);
   if (texts.length === 0) return region.content;
 
-  const cjk = isCjkDominant(texts.join(""));
   const parts: string[] = [];
   for (let i = 0; i < texts.length; i++) {
     const original = texts[i]!;
     let current = original.replace(/\u00ad/g, "");
     const nextLine = texts[i + 1] ?? "";
-    let separator = cjk ? "" : " ";
-    if (!cjk && nextLine.length > 0) {
+    let separator = nextLine.length > 0 ? lineJoinSeparator(current, nextLine) : "";
+    if (nextLine.length > 0) {
       // Soft hyphens are explicit discretionary break marks, including rare words.
       if (/\p{L}\u00ad$/u.test(original) && /^\p{L}/u.test(nextLine)) {
         separator = "";
