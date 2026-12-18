@@ -2,9 +2,10 @@ import { db } from "@/DB/Client";
 import type { LibraryDeletionImpact, LibraryOrigin } from "@/Types/Library";
 import { libraries, queries, libraryWorks, works } from "@/DB/Schema";
 import { NotFoundError, BadRequestError, ConflictError, InternalError } from "@/Lib/Errors/ApiError";
-import { eq, and, inArray, ne, count, notExists, type SQL } from "drizzle-orm";
+import { eq, and, ne, count, notExists, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { randomBytes } from "node:crypto";
+import { findActiveQueryTaskIds } from "@/Services/Query/HistoryRepository";
 
 /** List libraries, or only those of one origin (pickers offer the user's own, not Deep Research's hidden ones) */
 export function listLibraries(origin?: LibraryOrigin) {
@@ -37,7 +38,21 @@ export function createLibrary(displayName: string, description?: string, origin:
   return getLibrary(id);
 }
 
-const ACTIVE_RUN_STATUSES = ["queued", "searching", "answering"] as const;
+const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set(["queued", "searching", "answering"]);
+
+/** Count queries on this library that are still active (by stored status, running task, or running follow-up). */
+function countRunningQueriesForLibrary(id: string): number {
+  const rows = db
+    .select({ id: queries.id, status: queries.status })
+    .from(queries)
+    .where(eq(queries.libraryId, id))
+    .all();
+  const active = findActiveQueryTaskIds(rows.map((r) => r.id));
+  for (const row of rows) {
+    if (ACTIVE_RUN_STATUSES.has(row.status)) active.add(row.id);
+  }
+  return active.size;
+}
 
 /**
  * The runs that go with a library: quick searches over that library alone. Runs over every library
@@ -75,7 +90,7 @@ export function getLibraryDeletionImpact(id: string): LibraryDeletionImpact {
     onlyHere,
     runsDeleted,
     runsKept: runs(eq(queries.libraryId, id)) - runsDeleted,
-    running: runs(and(eq(queries.libraryId, id), inArray(queries.status, [...ACTIVE_RUN_STATUSES]))),
+    running: countRunningQueriesForLibrary(id),
   };
 }
 
@@ -86,14 +101,10 @@ export async function deleteLibrary(id: string) {
   // Verify library exists
   getLibrary(id);
 
-  // Block deletion if any queries are actively running on this library
-  const activeQueries = db
-    .select({ id: queries.id })
-    .from(queries)
-    .where(and(inArray(queries.status, [...ACTIVE_RUN_STATUSES]), eq(queries.libraryId, id)))
-    .all();
-  if (activeQueries.length > 0) {
-    throw new ConflictError(`Cannot delete library: ${activeQueries.length} active query(s) still running`);
+  // Block deletion if any queries or follow-ups are actively running on this library
+  const running = countRunningQueriesForLibrary(id);
+  if (running > 0) {
+    throw new ConflictError(`Cannot delete library: ${running} active query(s) or follow-up(s) still running`);
   }
 
   // 1. Runs that searched only this library go with it (their contexts, filters, media and events

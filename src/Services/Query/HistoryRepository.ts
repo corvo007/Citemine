@@ -73,11 +73,32 @@ export function assignQueryGroup(queryId: string, groupId: string | null): void 
     .run();
 }
 
+/** Query IDs among `queryIds` that have an active answer task or an active follow-up turn. */
+export function findActiveQueryTaskIds(queryIds: readonly string[]): Set<string> {
+  const active = new Set<string>();
+  if (queryIds.length === 0) return active;
+  for (const id of queryIds) {
+    if (isTaskRunning(id)) active.add(id);
+  }
+  const BATCH = 900;
+  for (let i = 0; i < queryIds.length; i += BATCH) {
+    const batch = queryIds.slice(i, i + BATCH);
+    const turns = db
+      .select({ id: followUps.id, queryId: followUps.queryId })
+      .from(followUps)
+      .where(inArray(followUps.queryId, batch))
+      .all();
+    for (const turn of turns) {
+      if (isTaskRunning(turn.id)) active.add(turn.queryId);
+    }
+  }
+  return active;
+}
+
 /** Only the run and its child snapshots/events/turns are deleted; never its paper collection. */
 export function deleteQuery(queryId: string): void {
   requireQuery(queryId);
-  const turns = db.select({ id: followUps.id }).from(followUps).where(eq(followUps.queryId, queryId)).all();
-  if (isTaskRunning(queryId) || turns.some((turn) => isTaskRunning(turn.id))) {
+  if (findActiveQueryTaskIds([queryId]).size > 0) {
     throw new ConflictError("Stop the running answer or follow-up before deleting this answer");
   }
   // All checks and deletion are synchronous: a task cannot start between them.
