@@ -18,7 +18,9 @@ import {
   setQueryError,
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
-import { apiErrorCode, BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { apiErrorCode, BadRequestError, InternalError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { AbortError } from "@/Lib/Pipeline/PipelineContext";
+import { classifyResearchPlanDecision } from "@/Lib/Query/ResearchPlanDecision";
 import { getLibraryWorkCount } from "@/Services/Library/CorpusStats";
 import type { PaperMention, RetrieveResult } from "@/Types/Library";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
@@ -91,19 +93,14 @@ export async function deepResearchExecute(
     const drLlm = overrides?.deepResearchLlm ?? settings.llm.deepResearch;
     const summarizer = overrides?.summarizer ?? settings.llm.summarizer;
     const drConfig = settings.deepResearch;
-    const citedPapers = resolvePaperMentions(mentions, "skip");
-    const plannedQuestion =
-      citedPapers.length > 0
-        ? `${question}\n\nPapers the user cited (written as @ in the question), which research reads first:\n${formatCitedPapers(citedPapers)}`
-        : question;
 
     updateQueryStatus(queryId, "searching");
-    preflightCheck(settings, "deep_research");
-    prewarmOcr(); // the researchers ingest papers: the PDF extractor loads its models meanwhile
 
     const candidateCache = new CandidateCache();
-    const userInteraction = new UserInteractionRegistry();
     const emitDrEvent = createDrEventEmitter(queryId, write);
+    const userInteraction = new UserInteractionRegistry((interactionId, outcome) => {
+      emitDrEvent("dr_ask_user_resolved", { interactionId, outcome });
+    });
     const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
     const tracer = isTracingRecorded() ? createTracer(queryId) : nullTracer;
     registerUserInteraction(queryId, userInteraction);
@@ -111,16 +108,27 @@ export async function deepResearchExecute(
     const searchLibraryCache = new Map<string, RetrieveResult[]>();
     const domainEvidenceStore = new DomainEvidenceStore();
 
-    const { library: researchLibrary, created: libraryCreated } = prepareResearchLibrary(
-      queryId,
-      question,
-      resumeFrom?.libraryId,
-    );
-    const libraryId = researchLibrary.id;
+    let libraryId: string | undefined;
     try {
+      preflightCheck(settings, "deep_research");
+      prewarmOcr(); // the researchers ingest papers: the PDF extractor loads its models meanwhile
+
+      const citedPapers = resolvePaperMentions(mentions, "skip");
+      const plannedQuestion =
+        citedPapers.length > 0
+          ? `${question}\n\nPapers the user cited (written as @ in the question), which research reads first:\n${formatCitedPapers(citedPapers)}`
+          : question;
+
+      const { library: researchLibrary, created: libraryCreated } = prepareResearchLibrary(
+        queryId,
+        question,
+        resumeFrom?.libraryId,
+      );
+      const runLibraryId = researchLibrary.id;
+      libraryId = runLibraryId;
       // ① Create research library (a resume whose collection was deleted gets a new one)
       if (libraryCreated) {
-        emitDrEvent("dr_library_created", { libraryId, displayName: researchLibrary.displayName });
+        emitDrEvent("dr_library_created", { libraryId: runLibraryId, displayName: researchLibrary.displayName });
       }
       const allLibraryIds = listLibraries().map((l) => l.id);
       let tasks: ResearchTask[];
@@ -166,7 +174,7 @@ export async function deepResearchExecute(
         // ② Coordinator: warm-up + decompose
         ({ tasks, coordinatorHandoff } = await runCoordinator(
           plannedQuestion,
-          libraryId,
+          runLibraryId,
           drLlm.coordinator,
           write,
           signal,
@@ -187,20 +195,25 @@ export async function deepResearchExecute(
         emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion), revisedByUser: false });
 
         // ② Checkpoint: let user review decomposition before committing resources
-        const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
+        const checkpointOutcome = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
           header: "Research Plan",
           question: `I'll investigate these ${tasks.length} sub-questions:\n${tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n")}\n\nWould you like to adjust?`,
           options: [RESEARCH_PLAN_OPTIONS.proceed, RESEARCH_PLAN_OPTIONS.modify],
           timeoutMs: 60_000,
-          defaultResponse: { selectedOptions: [RESEARCH_PLAN_OPTIONS.proceed], freeText: "" },
           plan: tasks.map((t) => t.subQuestion),
         });
-        // If user provided modifications, try to incorporate them
-        if (decompositionReview.freeText != null && decompositionReview.freeText.length > 10) {
-          log.info({ module: "DR" }, `User modified decomposition: ${decompositionReview.freeText.slice(0, 200)}`);
-          // Re-decompose with user feedback
+        const planDecision = classifyResearchPlanDecision(checkpointOutcome);
+        if (planDecision.kind === "timeout") {
+          log.info({ module: "DR" }, "Research plan checkpoint timed out; proceeding with original plan");
+        } else if (planDecision.kind === "proceed") {
+          if (planDecision.emptyModify) {
+            log.warn({ module: "DR" }, "User chose to modify research plan without feedback; proceeding as planned");
+          }
+        } else {
+          log.info({ module: "DR" }, `User modified decomposition: ${planDecision.feedback.slice(0, 200)}`);
+          const proposedPlan = tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n");
           const userGuidedTasks = await redecompose(
-            plannedQuestion + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
+            `${plannedQuestion}\n\nCurrent proposed research plan:\n${proposedPlan}\n\nUser feedback on research plan: ${planDecision.feedback}`,
             [],
             { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
             drLlm.coordinator,
@@ -210,6 +223,8 @@ export async function deepResearchExecute(
             tasks.length = 0;
             tasks.push(...userGuidedTasks);
             emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion), revisedByUser: true });
+          } else {
+            log.warn({ module: "DR" }, "User-guided redecomposition returned no tasks; keeping original plan");
           }
         }
 
@@ -228,7 +243,7 @@ export async function deepResearchExecute(
       // section, so a failed run resumes after the last work that was saved.
       const emitCheckpoint = (round: number, payload: DrCheckpointPayload): void => {
         const base = {
-          libraryId,
+          libraryId: runLibraryId,
           filters,
           round,
           tasks,
@@ -244,12 +259,19 @@ export async function deepResearchExecute(
         saveDrCheckpoint(queryId, drCheckpointSchema.parse({ ...base, ...payload }));
       };
 
-      for (let round = resumeFrom?.round ?? 0; round < drConfig.maxRounds; round++) {
-        if (signal?.aborted === true) {
-          const err = new Error("Deep Research aborted");
-          err.name = "AbortError";
-          throw err;
-        }
+      const effectiveMaxRounds =
+        resumeFrom != null ? Math.max(drConfig.maxRounds, resumeFrom.round + 1) : drConfig.maxRounds;
+      if (resumeFrom != null && effectiveMaxRounds > drConfig.maxRounds) {
+        log.warn(
+          { module: "DR" },
+          `Resumed round ${resumeFrom.round + 1} exceeds configured maxRounds (${drConfig.maxRounds}); allowing resumed round to finish as final round`,
+        );
+      }
+
+      const isAborted = (): boolean => signal?.aborted === true;
+
+      for (let round = resumeFrom?.round ?? 0; round < effectiveMaxRounds; round++) {
+        if (isAborted()) throw new AbortError();
 
         const resumedRound = resumeFrom != null && round === resumeFrom.round;
         // Researchers of this round that an in-progress checkpoint already holds. Only the rest run.
@@ -317,7 +339,7 @@ export async function deepResearchExecute(
                     task,
                     drLlm.researcher,
                     {
-                      libraryId,
+                      libraryId: runLibraryId,
                       queryId,
                       agentId,
                       write,
@@ -338,20 +360,20 @@ export async function deepResearchExecute(
                     roundContext,
                     citedPapers,
                   );
+                  if (roundAbort.signal.aborted) return status;
                   return recordRoundStatus(i, status);
                 } catch (err) {
-                  // The user's cancellation and a service that is down propagate. Anything else, including
-                  // a sibling's abort of this round, degrades to a failed status for this agent.
+                  // The user's cancellation and a service that is down propagate. A sibling cut short
+                  // by roundAbort must stay unfinished in the checkpoint so resume re-runs it.
                   if (signal?.aborted === true) throw err;
                   if (err instanceof ServiceDownError) {
                     roundAbort.abort(err);
                     throw err;
                   }
                   const reason = err instanceof Error ? err.message || err.name : String(err);
+                  if (roundAbort.signal.aborted) return failedStatus(task, reason);
                   log.warn({ module: "DR" }, `Agent ${agentId} failed: ${reason}`);
-                  // Its card says why it stopped. One stopped by a sibling's round abort is explained
-                  // by the run's own error.
-                  if (!roundAbort.signal.aborted) emitDrEvent("dr_agent_failed", { agentId, error: reason });
+                  emitDrEvent("dr_agent_failed", { agentId, error: reason });
                   return recordRoundStatus(i, failedStatus(task, reason));
                 }
               },
@@ -363,6 +385,7 @@ export async function deepResearchExecute(
             const down = errors.find((e): e is ServiceDownError => e instanceof ServiceDownError);
             throw down ?? (errors.length === 1 ? errors[0] : err);
           }
+          if (isAborted()) throw new AbortError();
           const roundStatuses = tasks.map((task, index) => {
             const status = completedByIndex.get(index);
             if (status == null) throw new Error(`Research task ${index} "${task.subQuestion}" produced no status`);
@@ -385,7 +408,7 @@ export async function deepResearchExecute(
             allStatuses,
             drLlm.evaluator,
             {
-              libraryId,
+              libraryId: runLibraryId,
               queryId,
               agentId: "evaluator",
               write,
@@ -409,7 +432,7 @@ export async function deepResearchExecute(
           unresolvedClaimLedger = updateUnresolvedClaimLedger(
             unresolvedClaimLedger,
             evaluation,
-            libraryId,
+            runLibraryId,
             evidenceRegistry,
           );
           emitCheckpoint(round, { stage: "evaluation_done", evaluation });
@@ -417,12 +440,16 @@ export async function deepResearchExecute(
         const unresolvedWork = groupVerificationWork(unresolvedClaimLedger);
         const hasBlockingSourceGap = unresolvedWork.some((work) => work.blocking);
 
-        if ((evaluation.sufficient && !hasBlockingSourceGap) || round === drConfig.maxRounds - 1) {
+        if (
+          (resumedRound && resumeFrom.stage === "writing") ||
+          (evaluation.sufficient && !hasBlockingSourceGap) ||
+          round === effectiveMaxRounds - 1
+        ) {
           // ⑤a Works the library's papers cite most that the researchers never reached: in the library
           // before the outline lists it. A run resumed in the writing stage did this before it began.
           if (!(resumedRound && resumeFrom.stage === "writing")) {
             await recallCoCitedWorks({
-              libraryId,
+              libraryId: runLibraryId,
               emit: emitDrEvent,
               searchLibraryCache,
               tracer,
@@ -434,7 +461,7 @@ export async function deepResearchExecute(
             question,
             allStatuses,
             evaluation,
-            libraryId,
+            runLibraryId,
             domainEvidenceStore,
             unresolvedClaimLedger,
             coordinatorHandoff,
@@ -444,7 +471,7 @@ export async function deepResearchExecute(
             handoff,
             drLlm.writer,
             {
-              libraryId,
+              libraryId: runLibraryId,
               queryId,
               agentId: "writer",
               write,
@@ -493,6 +520,9 @@ export async function deepResearchExecute(
         // while preserving initial coordinatorHandoff for the Writer.
         roundContext = buildRoundContext(allStatuses, evaluation, unresolvedClaimLedger);
       }
+      throw new InternalError(
+        `Deep Research loop exited without completing (round=${resumeFrom?.round ?? 0}, effectiveMaxRounds=${effectiveMaxRounds})`,
+      );
     } catch (err) {
       // Every page learns how the run ended as the reconnect replay says it, with whether a saved
       // stage lets it resume.
@@ -503,7 +533,7 @@ export async function deepResearchExecute(
         return;
       }
       if (err instanceof ServiceDownError) {
-        const paperCount = getLibraryWorkCount(libraryId);
+        const paperCount = libraryId != null ? getLibraryWorkCount(libraryId) : 0;
         // The provider's own reply stays in the message: it is what tells the user what to fix.
         const msg = `${err.message}. Research aborted; ${paperCount} papers preserved in the research library.`;
         setQueryError(queryId, msg, err.code);

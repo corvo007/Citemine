@@ -122,7 +122,10 @@ describe("DR route replay", () => {
     reconnectQueryMock.mockRejectedValueOnce(new Error("CiteMine 后端无响应，进程可能已退出。"));
     // Reconnecting asks for the run's snapshot, which replaces the page's state in one update.
     reconnectQueryMock.mockImplementationOnce(async (_queryId, _afterSeq, handlers) => {
-      handlers.onReplay?.([{ type: "answer_delta", data: { text: "restored report" } }, { type: "done", data: {} }]);
+      handlers.onReplay?.([
+        { type: "answer_delta", data: { text: "restored report" } },
+        { type: "done", data: {} },
+      ]);
     });
 
     render(
@@ -151,8 +154,7 @@ describe("DR route replay", () => {
     useDrStore.setState({
       timeline: [{ seq: 1, type: "dr_agent_text", data: { seq: 1, text: "stale DR event should disappear" } }],
       report: "stale report",
-      pendingInteractionId: null,
-      pendingInteraction: null,
+      pendingInteractions: [],
       lastSeq: 1,
       done: true,
       error: null,

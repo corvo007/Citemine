@@ -1,19 +1,27 @@
+import { AbortError } from "@/Lib/Pipeline/PipelineContext";
+import type { UserInteractionOutcome } from "@/Lib/Query/ResearchPlanDecision";
 import type { AskUserResponse } from "@/Types/DrTools";
 
+export type UserInteractionResolution = "answered" | "timeout" | "cancelled";
+
 interface PendingInteraction {
-  resolve: (response: AskUserResponse) => void;
+  resolve: (outcome: UserInteractionOutcome) => void;
   timer: ReturnType<typeof setTimeout>;
+  signal?: AbortSignal;
+  onAbort?: () => void;
 }
 
 const DEFAULT_TIMEOUT_MS = 300_000; // 5 minutes
 
 /**
  * Registry for pending user interactions during Deep Research.
- * Agent calls ask_user → blocks on Promise → frontend POSTs response → Promise resolves.
+ * Agent or checkpoint waits on Promise -> frontend POSTs response -> Promise resolves.
  */
 export class UserInteractionRegistry {
   private pending = new Map<string, PendingInteraction>();
   private counter = 0;
+
+  constructor(private readonly onResolved?: (interactionId: string, outcome: UserInteractionResolution) => void) {}
 
   /** Generate a unique interaction ID. */
   nextId(agentId: string): string {
@@ -21,32 +29,62 @@ export class UserInteractionRegistry {
   }
 
   /**
-   * Wait for a user response. Resolves when submitResponse is called
-   * or times out with a fallback response.
+   * Wait for a user response, distinguishing an answer from a timeout, and rejecting with
+   * AbortError on cancellation.
    */
-  waitForResponse(
+  waitForOutcome(
+    interactionId: string,
+    signal?: AbortSignal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  ): Promise<UserInteractionOutcome> {
+    if (signal?.aborted === true) {
+      this.onResolved?.(interactionId, "cancelled");
+      return Promise.reject(new AbortError());
+    }
+
+    return new Promise<UserInteractionOutcome>((resolve, reject) => {
+      const cleanup = () => {
+        const entry = this.pending.get(interactionId);
+        if (entry == null) return false;
+        clearTimeout(entry.timer);
+        if (entry.signal != null && entry.onAbort != null) {
+          entry.signal.removeEventListener("abort", entry.onAbort);
+        }
+        this.pending.delete(interactionId);
+        return true;
+      };
+
+      const onAbort = () => {
+        if (!cleanup()) return;
+        this.onResolved?.(interactionId, "cancelled");
+        reject(new AbortError());
+      };
+
+      const timer = setTimeout(() => {
+        if (!cleanup()) return;
+        this.onResolved?.(interactionId, "timeout");
+        resolve({ kind: "timeout" });
+      }, timeoutMs);
+
+      this.pending.set(interactionId, { resolve, timer, signal, onAbort });
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  /**
+   * Wait for a user response for tool callers (ask_user).
+   * Resolves with a timeout notice when no answer arrives in time; rejects with AbortError on cancel.
+   */
+  async waitForResponse(
     interactionId: string,
     signal?: AbortSignal,
     timeoutMs = DEFAULT_TIMEOUT_MS,
   ): Promise<AskUserResponse> {
-    return new Promise<AskUserResponse>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(interactionId);
-        resolve({ selectedOptions: [], freeText: "No response (timeout)" });
-      }, timeoutMs);
-
-      this.pending.set(interactionId, { resolve, timer });
-
-      signal?.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(timer);
-          this.pending.delete(interactionId);
-          reject(new Error("Agent aborted while waiting for user response"));
-        },
-        { once: true },
-      );
-    });
+    const outcome = await this.waitForOutcome(interactionId, signal, timeoutMs);
+    if (outcome.kind === "timeout") {
+      return { selectedOptions: [], freeText: "No response (timeout)" };
+    }
+    return outcome.response;
   }
 
   /** Submit a user response, resolving the pending Promise. Returns true if matched. */
@@ -54,14 +92,23 @@ export class UserInteractionRegistry {
     const entry = this.pending.get(interactionId);
     if (entry == null) return false;
     clearTimeout(entry.timer);
+    if (entry.signal != null && entry.onAbort != null) {
+      entry.signal.removeEventListener("abort", entry.onAbort);
+    }
     this.pending.delete(interactionId);
-    entry.resolve(response);
+    this.onResolved?.(interactionId, "answered");
+    entry.resolve({ kind: "answered", response });
     return true;
   }
 
   /** Cleanup all pending interactions. */
   clear(): void {
-    for (const entry of this.pending.values()) clearTimeout(entry.timer);
+    for (const entry of this.pending.values()) {
+      clearTimeout(entry.timer);
+      if (entry.signal != null && entry.onAbort != null) {
+        entry.signal.removeEventListener("abort", entry.onAbort);
+      }
+    }
     this.pending.clear();
   }
 }

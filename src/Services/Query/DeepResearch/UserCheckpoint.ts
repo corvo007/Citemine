@@ -2,7 +2,7 @@
 
 import type { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
 import { type DrEventEmitter } from "@/Services/Query/DeepResearch/DrEventRepository";
-import type { AskUserResponse } from "@/Types/DrTools";
+import type { UserInteractionOutcome } from "@/Lib/Query/ResearchPlanDecision";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
 
 /** Expose the UserInteractionRegistry so the Route can submit responses. */
@@ -27,7 +27,6 @@ interface CheckpointOptions {
   question: string;
   options: string[];
   timeoutMs: number;
-  defaultResponse: AskUserResponse;
   /** The plan checkpoint's sub-questions, for the page to word the checkpoint in its language. */
   plan: string[];
 }
@@ -37,14 +36,15 @@ interface CheckpointOptions {
  *
  * Unlike agent-driven ask_user (which agents rarely call), this is
  * triggered by the Orchestrator at mandatory checkpoints.
- * If the user doesn't respond within timeoutMs, returns defaultResponse.
+ * Resolves with `{ kind: "answered", response }` or `{ kind: "timeout" }`,
+ * and propagates `AbortError` when the run is cancelled.
  */
 export async function askUserCheckpoint(
   registry: UserInteractionRegistry,
   emitDrEvent: DrEventEmitter,
   signal: AbortSignal | undefined,
   opts: CheckpointOptions,
-): Promise<AskUserResponse> {
+): Promise<UserInteractionOutcome> {
   const interactionId = registry.nextId("orchestrator");
   emitDrEvent("dr_ask_user", {
     interactionId,
@@ -56,12 +56,5 @@ export async function askUserCheckpoint(
     checkpoint: RESEARCH_PLAN_CHECKPOINT,
     subQuestions: opts.plan,
   });
-  try {
-    return await registry.waitForResponse(interactionId, signal, opts.timeoutMs);
-  } catch (err) {
-    // AbortError must propagate — user cancelled (教训 #23)
-    if (err instanceof Error && err.name === "AbortError") throw err;
-    // Other errors (timeout, etc.) → use default
-    return opts.defaultResponse;
-  }
+  return registry.waitForOutcome(interactionId, signal, opts.timeoutMs);
 }

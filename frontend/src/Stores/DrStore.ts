@@ -11,7 +11,14 @@ import { asRecord } from "@/Lib/Records";
  */
 const DR_EVENTS = new Set<string>(eventsFor("deep-research"));
 /** Event types consumed into report/agent state, never shown as timeline rows. */
-const TIMELINE_EXCLUDED = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta", "answer", "title"]);
+const TIMELINE_EXCLUDED = new Set([
+  "dr_agent_text",
+  "dr_agent_thinking",
+  "dr_ask_user_resolved",
+  "answer_delta",
+  "answer",
+  "title",
+]);
 
 export interface DrTimelineEvent {
   seq: number;
@@ -101,10 +108,8 @@ export interface DrRunState {
    */
   aggregateStats: DrAggregateStats;
   clock: DrRunClock;
-  pendingInteractionId: string | null;
-  pendingInteraction: DrPendingInteraction | null;
-  /** seq of the dr_ask_user that posed the pending interaction; later events clear a stale one. */
-  pendingInteractionSeq: number;
+  /** Unresolved user interactions (orchestrator checkpoint or parallel researcher ask_user), keyed by interactionId. */
+  pendingInteractions: DrPendingInteraction[];
   done: boolean;
   cancelled: boolean;
   /** Why the backend stopped the run ("Server restarted"); null when the user cancelled it. */
@@ -129,9 +134,7 @@ export const initialDrRunState: DrRunState = {
   lastSeq: 0,
   aggregateStats: EMPTY_AGGREGATE,
   clock: EMPTY_CLOCK,
-  pendingInteractionId: null,
-  pendingInteraction: null,
-  pendingInteractionSeq: 0,
+  pendingInteractions: [],
   done: false,
   cancelled: false,
   stopReason: null,
@@ -141,11 +144,10 @@ export const initialDrRunState: DrRunState = {
   connectionRetryable: false,
 };
 
-/** An ended run asks nothing any more: a plan it stopped at is no longer waiting for an answer. */
-const ENDED: Pick<DrRunState, "done" | "pendingInteraction" | "pendingInteractionId"> = {
+/** An ended run asks nothing any more: any open interaction is no longer waiting for an answer. */
+const ENDED: Pick<DrRunState, "done" | "pendingInteractions"> = {
   done: true,
-  pendingInteraction: null,
-  pendingInteractionId: null,
+  pendingInteractions: [],
 };
 
 export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
@@ -171,18 +173,19 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
         : state.clock,
   };
 
-  // A persisted event newer than the pending checkpoint means it was already resolved
-  // (e.g. on reconnect after the user answered) — clear the stale amber card.
-  if (hasSeq && state.pendingInteraction != null && seq > state.pendingInteractionSeq) {
-    base.pendingInteraction = null;
-    base.pendingInteractionId = null;
-  }
-
   if (envelope.type === "title") {
     return { ...base, title: readTitle(data) ?? base.title };
   }
   if (envelope.type === "dr_progress" && data.phase === "resumed") {
-    return { ...base, done: false, cancelled: false, stopReason: null, error: null, resumable: false };
+    return {
+      ...base,
+      done: false,
+      cancelled: false,
+      stopReason: null,
+      error: null,
+      resumable: false,
+      pendingInteractions: [],
+    };
   }
   if (envelope.type === "dr_agent_text" || envelope.type === "dr_agent_thinking") {
     return {
@@ -194,20 +197,27 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     return { ...base, aggregateStats: addAgentStats(base.aggregateStats, getRecord(data.stats)) };
   }
   if (envelope.type === "dr_ask_user" && typeof data.interactionId === "string") {
+    const next: DrPendingInteraction = {
+      interactionId: data.interactionId,
+      header: typeof data.header === "string" ? data.header : undefined,
+      question: typeof data.question === "string" ? data.question : { key: "dr.decisionRequired" },
+      options: readOptions(data.options),
+      multiSelect: data.multiSelect === true,
+      isCheckpoint: data.isCheckpoint === true,
+      checkpoint: typeof data.checkpoint === "string" ? data.checkpoint : null,
+      subQuestions: readStrings(data.subQuestions),
+    };
+    const existing = base.pendingInteractions.findIndex((item) => item.interactionId === next.interactionId);
+    const pendingInteractions =
+      existing >= 0
+        ? base.pendingInteractions.map((item, idx) => (idx === existing ? next : item))
+        : [...base.pendingInteractions, next];
+    return { ...base, pendingInteractions };
+  }
+  if (envelope.type === "dr_ask_user_resolved" && typeof data.interactionId === "string") {
     return {
       ...base,
-      pendingInteractionId: data.interactionId,
-      pendingInteractionSeq: hasSeq ? seq : state.lastSeq,
-      pendingInteraction: {
-        interactionId: data.interactionId,
-        header: typeof data.header === "string" ? data.header : undefined,
-        question: typeof data.question === "string" ? data.question : { key: "dr.decisionRequired" },
-        options: readOptions(data.options),
-        multiSelect: data.multiSelect === true,
-        isCheckpoint: data.isCheckpoint === true,
-        checkpoint: typeof data.checkpoint === "string" ? data.checkpoint : null,
-        subQuestions: readStrings(data.subQuestions),
-      },
+      pendingInteractions: base.pendingInteractions.filter((item) => item.interactionId !== data.interactionId),
     };
   }
   // Final report is authoritative: REPLACE (the Writer emits one full delta then one full answer).
@@ -247,7 +257,7 @@ interface DrStore extends DrRunState {
    * the current state instead.
    */
   applyReplay: (events: readonly SseEnvelope[], afterSeq?: number) => void;
-  clearPendingInteraction: () => void;
+  clearPendingInteraction: (interactionId?: string) => void;
   markCancelled: () => void;
   /** The stream failed: this page stops following the run, which is not marked failed. */
   failConnection: (message: UiMessage, retryable: boolean) => void;
@@ -259,7 +269,11 @@ export const useDrStore = create<DrStore>((set) => ({
   applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
   applyReplay: (events, afterSeq = 0) =>
     set((state) => events.reduce<DrRunState>(reduceDrEvent, afterSeq > 0 ? continuedState(state) : initialDrRunState)),
-  clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
+  clearPendingInteraction: (interactionId) =>
+    set((state) => ({
+      pendingInteractions:
+        interactionId != null ? state.pendingInteractions.filter((item) => item.interactionId !== interactionId) : [],
+    })),
   markCancelled: () => set({ cancelled: true, done: true }),
   failConnection: (message, retryable) => set({ connectionError: message, connectionRetryable: retryable, done: true }),
 }));

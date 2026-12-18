@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AlertCircle } from "lucide-react";
-import type { DrTimelineEvent, useDrStore } from "@/Stores/DrStore";
+import type { DrPendingInteraction, DrTimelineEvent } from "@/Stores/DrStore";
 import { cn } from "@/Components/Ui";
 import { DatabaseRecordView } from "@/Components/DatabaseRecordView";
 import { asRecord } from "@/Lib/Records";
@@ -18,7 +18,7 @@ export function Checkpoint({
   interaction,
   onRespond,
 }: {
-  interaction: NonNullable<ReturnType<typeof useDrStore.getState>["pendingInteraction"]>;
+  interaction: DrPendingInteraction;
   onRespond: (option: string, freeText?: string) => void;
 }) {
   const { t } = useTranslation();

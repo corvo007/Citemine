@@ -33,6 +33,7 @@ export const sseEventTypeSchema = z.enum([
   "dr_evaluation",
   "dr_progress",
   "dr_ask_user",
+  "dr_ask_user_resolved",
   "dr_todo_update",
   "dr_role_handoff",
   "dr_writing_outline",
