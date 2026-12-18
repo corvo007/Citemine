@@ -269,7 +269,7 @@ function preserveArticleInline(document: Document, url: string) {
     protect,
     restore(markdown: string): string {
       for (const [token, replacement] of [...replacements].reverse())
-        markdown = markdown.replaceAll(token, replacement);
+        markdown = markdown.replaceAll(token, () => replacement);
       return markdown;
     },
   };
@@ -390,7 +390,7 @@ function preserveTables(document: Document, tables: Map<string, string>) {
   return {
     html: document.toString(),
     restoreTables(markdown: string): string {
-      for (const [token, table] of tables) markdown = markdown.replaceAll(token, `\n\n${table}\n\n`);
+      for (const [token, table] of tables) markdown = markdown.replaceAll(token, () => `\n\n${table}\n\n`);
       return markdown;
     },
   };
