@@ -179,6 +179,145 @@ const JATS_FLOATS: ReadonlySet<string> = new Set(["fig", "table-wrap"]);
 const FIGURE_DESCRIPTIONS: ReadonlySet<string> = new Set(["alt-text", "long-desc"]);
 const XREF: ReadonlySet<string> = new Set(["xref"]);
 
+/** Block containers in JATS sec/body whose header (label/title/caption/speaker) precedes recursive block children. */
+const JATS_BLOCK_CONTAINERS: ReadonlySet<string> = new Set([
+  "boxed-text",
+  "disp-quote",
+  "statement",
+  "speech",
+  "table-wrap-group",
+  "fig-group",
+  "disp-formula-group",
+  "question-wrap",
+  "question-wrap-group",
+  "question",
+  "answer",
+  "answer-set",
+  "explanation",
+  "option",
+  "glossary",
+]);
+
+const CONTAINER_HEADER_TAGS: ReadonlySet<string> = new Set(["label", "title", "caption", "speaker"]);
+
+/** Leaf text-bearing JATS elements that may appear directly under sec/body or inside block containers. */
+const JATS_LEAF_TEXT_TAGS: ReadonlySet<string> = new Set([
+  "attrib",
+  "related-article",
+  "related-object",
+  "address",
+  "code",
+  "mml:math",
+  "tex-math",
+]);
+
+function listMarker(listType: string, label: string, index: number): string {
+  if (label.length > 0) {
+    return /^[•·▪▫◦–—-]$/.test(label) ? "-" : label;
+  }
+  if (listType === "order") return `${index + 1}.`;
+  if (listType === "alpha-lower") return `${String.fromCharCode(97 + (index % 26))}.`;
+  if (listType === "alpha-upper") return `${String.fromCharCode(65 + (index % 26))}.`;
+  return "-";
+}
+
+function jatsListToMarkdownPO(listNode: unknown, listChildren: unknown[], depth = 0): string {
+  const listType = attrOfPO(listNode, "list-type") ?? "";
+  const indent = "  ".repeat(depth);
+  const lines: string[] = [];
+  const label = clean(textOfPO(findChildPO(listChildren, "label")));
+  const title = clean(textOfPO(findChildPO(listChildren, "title")));
+  const header = [label, title].filter(Boolean).join(": ");
+  if (header.length > 0) lines.push(`${indent}${header}`);
+
+  let itemIndex = 0;
+  for (const child of listChildren) {
+    if (child == null || typeof child !== "object") continue;
+    const tag = tagOfPO(child as PONode);
+    if (tag !== "list-item") continue;
+    const itemChildren = (child as PONode)[tag] as unknown[];
+    const itemLabel = clean(textOfPO(findChildPO(itemChildren, "label")));
+    const nestedLines: string[] = [];
+    const textParts: string[] = [];
+    for (const part of itemChildren) {
+      if (part == null || typeof part !== "object") continue;
+      const partTag = tagOfPO(part as PONode);
+      if (partTag == null || partTag === "label") continue;
+      if (partTag === "list") {
+        const nested = jatsListToMarkdownPO(part, (part as PONode)[partTag] as unknown[], depth + 1);
+        if (nested.length > 0) nestedLines.push(nested);
+      } else if (partTag === "def-list") {
+        const nested = jatsDefListToMarkdownPO((part as PONode)[partTag] as unknown[], depth + 1);
+        if (nested.length > 0) nestedLines.push(nested);
+      } else {
+        const text = clean(textOfPO([part]));
+        if (text.length > 0) textParts.push(text);
+      }
+    }
+    const marker = listMarker(listType, itemLabel, itemIndex++);
+    const itemText = textParts.join(" ").trim();
+    if (itemText.length > 0) lines.push(`${indent}${marker} ${itemText}`);
+    else if (nestedLines.length > 0) lines.push(`${indent}${marker}`);
+    lines.push(...nestedLines);
+  }
+  return lines.join("\n");
+}
+
+function jatsDefListToMarkdownPO(children: unknown[], depth = 0): string {
+  const indent = "  ".repeat(depth);
+  const lines: string[] = [];
+  const label = clean(textOfPO(findChildPO(children, "label")));
+  const title = clean(textOfPO(findChildPO(children, "title")));
+  const header = [label, title].filter(Boolean).join(": ");
+  if (header.length > 0) lines.push(`${indent}${header}`);
+
+  for (const child of children) {
+    if (child == null || typeof child !== "object") continue;
+    const tag = tagOfPO(child as PONode);
+    if (tag === "def-item") {
+      const itemChildren = (child as PONode)[tag] as unknown[];
+      const term = clean(textOfPO(findChildPO(itemChildren, "term")));
+      const defs = findAllChildrenPO(itemChildren, "def")
+        .map((def) => clean(textOfPO(def)))
+        .filter(Boolean)
+        .join("; ");
+      const entry = [term, defs].filter(Boolean).join(": ");
+      if (entry.length > 0) lines.push(`${indent}- ${entry}`);
+    } else if (tag === "def-list") {
+      const nested = jatsDefListToMarkdownPO((child as PONode)[tag] as unknown[], depth + 1);
+      if (nested.length > 0) lines.push(nested);
+    }
+  }
+  return lines.join("\n");
+}
+
+function jatsVerseGroupToTextPO(children: unknown[]): string {
+  const lines: string[] = [];
+  for (const child of children) {
+    if (child == null || typeof child !== "object") continue;
+    const tag = tagOfPO(child as PONode);
+    if (tag == null) continue;
+    const val = (child as PONode)[tag] as unknown[];
+    if (tag === "verse-group") {
+      const nested = jatsVerseGroupToTextPO(val);
+      if (nested.length > 0) lines.push(nested);
+    } else {
+      const text = clean(textOfPO(val));
+      if (text.length > 0) lines.push(text);
+    }
+  }
+  return lines.join("\n");
+}
+
+function jatsArrayToMarkdownPO(arrayChildren: unknown[]): string {
+  const syntheticWrap = [{ table: arrayChildren }];
+  const markdown = jatsTablesHtmlPO(syntheticWrap)
+    .map((html) => htmlTableToMarkdown(html))
+    .filter(Boolean);
+  if (markdown.length > 0) return markdown.join("\n");
+  return clean(textOfPO(arrayChildren));
+}
+
 function extractJatsSections(body: unknown, parents: string[] = []): Section[] {
   if (body == null || typeof body !== "object") return [];
   const sections: Section[] = [];
@@ -219,6 +358,18 @@ function extractJatsSectionsOrdered(
     const text = bodyParts.splice(0).join("\n\n");
     if (text.length > 0) sections.push({ heading, text, path });
   };
+  const placeCitedFloats = (nodes: unknown[]) => {
+    if (cited == null) return;
+    for (const xref of nodesPO(nodes, XREF)) {
+      if (!["table", "fig"].includes(attrOfPO(xref, "ref-type") ?? "")) continue;
+      for (const id of (attrOfPO(xref, "rid") ?? "").split(/\s+/)) {
+        const float = cited.floats.get(id);
+        if (float == null || cited.placed.has(id)) continue;
+        cited.placed.add(id);
+        visit([float]);
+      }
+    }
+  };
   const visit = (nodes: unknown[], from = 0, to = nodes.length) => {
     for (const [nodeIndex, sc] of nodes.entries()) {
       if (nodeIndex < from || nodeIndex >= to) continue;
@@ -239,17 +390,7 @@ function extractJatsSectionsOrdered(
         );
         if (!embedded) bodyParts.push(clean(textOfPO(val)));
         else visitParagraph(val);
-        if (cited != null) {
-          for (const xref of nodesPO(val, XREF)) {
-            if (!["table", "fig"].includes(attrOfPO(xref, "ref-type") ?? "")) continue;
-            for (const id of (attrOfPO(xref, "rid") ?? "").split(/\s+/)) {
-              const float = cited.floats.get(id);
-              if (float == null || cited.placed.has(id)) continue;
-              cited.placed.add(id);
-              visit([float]);
-            }
-          }
-        }
+        placeCitedFloats(val);
       } else if (tag === "table-wrap") {
         bodyParts.push(jatsTableToMarkdownPO(val));
       } else if (tag === "disp-formula") {
@@ -270,6 +411,62 @@ function extractJatsSectionsOrdered(
           seen.add(description);
           bodyParts.push(`${label || "Figure"} (${descriptionTag}): ${description}`);
         }
+      } else if (tag === "list") {
+        const text = jatsListToMarkdownPO(sc, val);
+        if (text.length > 0) bodyParts.push(text);
+        placeCitedFloats(val);
+      } else if (tag === "def-list") {
+        const text = jatsDefListToMarkdownPO(val);
+        if (text.length > 0) bodyParts.push(text);
+      } else if (JATS_BLOCK_CONTAINERS.has(tag)) {
+        const label = clean(textOfPO(findChildPO(val, "label")));
+        const title = clean(textOfPO(findChildPO(val, "title")));
+        const caption = clean(textOfPO(findChildPO(val, "caption")));
+        const speaker = clean(textOfPO(findChildPO(val, "speaker")));
+        const header = [label, title, caption, speaker].filter(Boolean).join(": ");
+        if (header.length > 0) bodyParts.push(header);
+        const inner = val.filter((node) => {
+          if (node == null || typeof node !== "object") return false;
+          const childTag = tagOfPO(node as PONode);
+          return childTag != null && !CONTAINER_HEADER_TAGS.has(childTag);
+        });
+        visit(inner);
+      } else if (tag === "verse-group") {
+        const text = jatsVerseGroupToTextPO(val);
+        if (text.length > 0) bodyParts.push(text);
+      } else if (tag === "array") {
+        const text = jatsArrayToMarkdownPO(val);
+        if (text.length > 0) bodyParts.push(text);
+      } else if (tag === "preformat") {
+        // PMC-generated preformat blocks (pmc-pdf-text, pmc-ocr-text) are handled separately at body level.
+        if ((attrOfPO(sc, "preformat-type") ?? "").startsWith("pmc-")) continue;
+        const text = clean(textOfPO(val));
+        if (text.length > 0) bodyParts.push(text);
+      } else if (tag === "supplementary-material" || tag === "media" || tag === "chem-struct-wrap") {
+        const label = clean(textOfPO(findChildPO(val, "label")));
+        const caption = clean(textOfPO(findChildPO(val, "caption")));
+        const header = [label, caption].filter(Boolean).join(": ");
+        if (header.length > 0) bodyParts.push(header);
+        if (tag === "chem-struct-wrap") {
+          const chem = clean(textOfPO(findChildPO(val, "chem-struct")));
+          if (chem.length > 0 && !header.includes(chem)) bodyParts.push(chem);
+        }
+      } else if (tag === "graphic") {
+        const label = clean(textOfPO(findChildPO(val, "label")));
+        const caption = clean(textOfPO(findChildPO(val, "caption")));
+        const header = [label, caption].filter(Boolean).join(": ");
+        if (header.length > 0) bodyParts.push(header);
+      } else if (tag === "alternatives" || tag === "block-alternatives") {
+        // Emit only the first representation that yields content to avoid duplicating alternatives.
+        const beforeParts = bodyParts.length;
+        const beforeSections = sections.length;
+        for (const alt of val) {
+          visit([alt]);
+          if (bodyParts.length > beforeParts || sections.length > beforeSections) break;
+        }
+      } else if (JATS_LEAF_TEXT_TAGS.has(tag)) {
+        const text = clean(textOfPO(val));
+        if (text.length > 0) bodyParts.push(text);
       }
     }
   };
