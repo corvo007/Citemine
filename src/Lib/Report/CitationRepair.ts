@@ -8,9 +8,27 @@
  * near-miss id risks mis-attribution.
  */
 
+import { stripFencedCode } from "@/Lib/Report/MarkdownCode";
+
 /** Canonical DR citation namespaces. `fda-` is reserved here so Phase 2 does not require another
  *  regex migration across the report pipeline. */
 export const CANONICAL_CITATION_ID_SOURCE = "(?:(?:ctx|meta|fda|db)-[A-Za-z0-9-]+|nct-NCT\\d{8})";
+
+/** Matches an atomic or compressed short tag in ASCII or full-width brackets: `[E1]`, `［E1］`, `[E1, E2]`, `［E1，E2］`. */
+export const SHORT_TAG_BRACKET_SOURCE =
+  "[［\\[][ \\t]*E\\d+(?:[ \\t]*(?:,|，|;|；|、|and|与|及)[ \\t]*E\\d+)*[ \\t]*[］\\]]";
+
+export function hasShortCitationTag(text: string): boolean {
+  return new RegExp(SHORT_TAG_BRACKET_SOURCE, "u").test(stripFencedCode(text));
+}
+
+export function hasCitationTag(text: string): boolean {
+  const prose = stripFencedCode(text);
+  return (
+    new RegExp(SHORT_TAG_BRACKET_SOURCE, "u").test(prose) ||
+    canonicalCitationRegex().test(normalizeCitationBrackets(prose))
+  );
+}
 
 export function canonicalCitationRegex(flags = "g"): RegExp {
   return new RegExp(`\\[(${CANONICAL_CITATION_ID_SOURCE})\\]`, flags);

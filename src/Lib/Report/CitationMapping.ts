@@ -1,33 +1,31 @@
 /** Mapping between the writer's short [E#] tags and canonical evidence citations. Pure. */
 
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
-import { canonicalCitationRegex, extractCanonicalCitationIds, remapShortCitations } from "@/Lib/Report/CitationRepair";
+import {
+  canonicalCitationRegex,
+  extractCanonicalCitationIds,
+  normalizeCitationBrackets,
+  remapShortCitations,
+} from "@/Lib/Report/CitationRepair";
+import { mapOutsideFencedCode, stripFencedCode } from "@/Lib/Report/MarkdownCode";
 import type { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { harmonizePaperEvidence, paperSourceUnit } from "@/Lib/Evidence/EvidenceIdentity";
 
-const MERMAID_BLOCK = /```mermaid[^\n]*\n[\s\S]*?\n```/gu;
-const COMPRESSED_TAGS = /\[[ \t]*(E\d+(?:[ \t]*(?:,|;|、|and|与|及)[ \t]*E\d+)+)[ \t]*\]/gu;
+const COMPRESSED_TAGS = /[［\[][ \t]*(E\d+(?:[ \t]*(?:,|，|;|；|、|and|与|及)[ \t]*E\d+)+)[ \t]*[］\]]/gu;
 
 /**
- * Several citations the writer compressed into one bracket, as "[E41,E43]". Both tags name the same
- * claim's sources, so the atomic form they should have written is recoverable here. Rejecting it
- * instead costs a whole chapter: the error is retryable, so Writer runs the chapter again from its
- * lead, which is what one comma cost in the 12-07 replay. Diagram code keeps its brackets, since a
- * node label is bracketed too.
+ * Several citations the writer compressed into one bracket, as "[E41,E43]" or "［E41，E43］". Both
+ * tags name the same claim's sources, so the atomic form they should have written is recoverable
+ * here. Rejecting it instead costs a whole chapter: the error is retryable, so Writer runs the
+ * chapter again from its lead, which is what one comma cost in the 12-07 replay. Fenced code blocks
+ * keep their brackets untouched, since diagram node labels are bracketed too.
  */
 export function splitCompressedShortTags(text: string): string {
-  const split = (part: string): string =>
+  return mapOutsideFencedCode(text, (part) =>
     part.replace(COMPRESSED_TAGS, (_whole, group: string) =>
       [...group.matchAll(/E\d+/gu)].map((tag) => `[${tag[0]}]`).join(""),
-    );
-  const parts: string[] = [];
-  let last = 0;
-  for (const block of text.matchAll(MERMAID_BLOCK)) {
-    parts.push(split(text.slice(last, block.index)), block[0]);
-    last = block.index + block[0].length;
-  }
-  parts.push(split(text.slice(last)));
-  return parts.join("");
+    ),
+  );
 }
 
 export class WriterCitationInvariantError extends Error {
@@ -92,29 +90,34 @@ export function remapShortCitationsStrict(
   evidenceRegistry: Map<string, DrEvidenceItem>,
   context: string,
 ): string {
-  const numberedTags = [...new Set([...text.matchAll(/\[(\d+)\]/gu)].map((match) => match[0]))];
+  const prose = stripFencedCode(text);
+  const normalizedProse = normalizeCitationBrackets(prose, { numbered: true });
+  const numberedTags = [...new Set([...normalizedProse.matchAll(/\[(\d+)\]/gu)].map((match) => match[0]))];
   if (numberedTags.length > 0) {
     throw new WriterCitationInvariantError(
       `${context} invented pre-assembly numbered citations: ${numberedTags.join(", ")}`,
     );
   }
-  const directCanonicalIds = [...new Set(extractCanonicalCitationIds(text))];
+  const directCanonicalIds = [...new Set(extractCanonicalCitationIds(normalizedProse))];
   if (directCanonicalIds.length > 0) {
     throw new WriterCitationInvariantError(
       `${context} typed canonical citation IDs directly instead of using visible short tags: ${directCanonicalIds.join(", ")}`,
     );
   }
-  if (text.includes("[INVALID_CITATION:")) {
+  if (/[［\[]INVALID_CITATION:/u.test(prose)) {
     throw new WriterCitationInvariantError(`${context} contains an invalid citation placeholder`);
   }
-  const remapped = remapShortCitations(splitCompressedShortTags(text), registry.toCanonicalMap());
-  // A model may compress adjacent tags into forms such as [E41,E43]. The ordinary remapper only
-  // handles atomic [E#] tags, so reject every bracket expression that still contains a short tag
-  // after remapping rather than leaking it into the assembled report. Mermaid code is left out: a
-  // node label is bracketed too (BUD["E3 entry budget"]), and the figure rules check that code.
+  const remapped = mapOutsideFencedCode(text, (part) =>
+    remapShortCitations(splitCompressedShortTags(part), registry.toCanonicalMap()),
+  );
+  // A model may compress adjacent tags into forms such as [E41,E43] or ［E41，E43］. The ordinary
+  // remapper only handles atomic [E#] tags, so reject every bracket expression that still contains
+  // a short tag after remapping rather than leaking it into the assembled report. Fenced code is
+  // left out: a diagram node label is bracketed too (BUD["E3 entry budget"]), and figure rules
+  // check diagram code separately.
   const unresolved = [
     ...new Set(
-      [...remapped.replace(MERMAID_BLOCK, "\n").matchAll(/\[[^\]\r\n]*\b(E\d+)\b[^\]\r\n]*\]/gu)].map(
+      [...stripFencedCode(remapped).matchAll(/[［\[][^\]］\r\n]*\b(E\d+)\b[^\]］\r\n]*[］\]]/gu)].map(
         (match) => match[0],
       ),
     ),
@@ -124,7 +127,7 @@ export function remapShortCitationsStrict(
       `${context} used non-atomic or unknown citation syntax. Every citation must be its own [E#] tag: ${unresolved.join(", ")}`,
     );
   }
-  const unregisteredCanonicalIds = [...new Set(extractCanonicalCitationIds(remapped))].filter(
+  const unregisteredCanonicalIds = [...new Set(extractCanonicalCitationIds(stripFencedCode(remapped)))].filter(
     (canonicalId) => !evidenceRegistry.has(canonicalId),
   );
   if (unregisteredCanonicalIds.length > 0) {
@@ -140,8 +143,10 @@ export function convertCanonicalCitationsToRevisionTags(
   registry: ShortTagRegistry,
   evidenceRegistry: Map<string, DrEvidenceItem>,
 ): string {
-  return text.replace(canonicalCitationRegex(), (_whole, canonicalId: string) => {
-    if (!evidenceRegistry.has(canonicalId)) return `[INVALID_CITATION:${canonicalId}]`;
-    return `[${registry.tagFor(canonicalId)}]`;
-  });
+  return mapOutsideFencedCode(text, (part) =>
+    part.replace(canonicalCitationRegex(), (_whole, canonicalId: string) => {
+      if (!evidenceRegistry.has(canonicalId)) return `[INVALID_CITATION:${canonicalId}]`;
+      return `[${registry.tagFor(canonicalId)}]`;
+    }),
+  );
 }

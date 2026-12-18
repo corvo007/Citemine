@@ -4,7 +4,11 @@
 import type { WriterDraftSection } from "@/Types/DrCheckpoints";
 import { withoutWriterFences } from "@/Lib/Report/WriterFences";
 import { extractMarkdownH2s, extractMarkdownHeadings } from "@/Lib/Report/MarkdownHeadings";
-import { CANONICAL_CITATION_ID_SOURCE } from "@/Lib/Report/CitationRepair";
+import {
+  CANONICAL_CITATION_ID_SOURCE,
+  hasShortCitationTag,
+  SHORT_TAG_BRACKET_SOURCE,
+} from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
 import { hasUnavailableProtocolLine, stripHandoffFromText } from "@/Lib/Report/WriterHandoff";
 
@@ -46,7 +50,10 @@ export function sectionProseIsComplete(text: string, minBodyChars = 200): boolea
   const body = text.replace(/^#{2,3} .+$/mu, "").trim();
   if (body.length < minBodyChars) return false;
   if (endsWithCompleteMarkdownTable(body)) return true;
-  const trailingCitationPattern = new RegExp(`(?:\\[(?:E\\d+|${CANONICAL_CITATION_ID_SOURCE})\\]\\s*)+$`, "u");
+  const trailingCitationPattern = new RegExp(
+    `(?:(?:${SHORT_TAG_BRACKET_SOURCE}|[［\\[]${CANONICAL_CITATION_ID_SOURCE}[］\\]])\\s*)+$`,
+    "u",
+  );
   const withoutTrailingCitations = body.replace(trailingCitationPattern, "").trim();
   return /[.!?。！？]["'’”*_)\]]*$/u.test(withoutTrailingCitations);
 }
@@ -54,13 +61,13 @@ export function sectionProseIsComplete(text: string, minBodyChars = 200): boolea
 export function normalizeSectionHeading(text: string, index: number, title: string): string {
   const heading = `## ${Math.max(index, 0) + 1}. ${stripSectionNumber(title)}`;
   const trimmed = text.trim();
-  return /^## .+$/mu.test(trimmed) ? trimmed.replace(/^## .+$/mu, heading) : `${heading}\n\n${trimmed}`;
+  return /^## .+$/mu.test(trimmed) ? trimmed.replace(/^## .+$/mu, () => heading) : `${heading}\n\n${trimmed}`;
 }
 
 export function normalizeSubsectionHeading(text: string, title: string): string {
   const heading = `### ${stripSectionNumber(title)}`;
   const trimmed = text.trim();
-  return /^### .+$/mu.test(trimmed) ? trimmed.replace(/^### .+$/mu, heading) : `${heading}\n\n${trimmed}`;
+  return /^### .+$/mu.test(trimmed) ? trimmed.replace(/^### .+$/mu, () => heading) : `${heading}\n\n${trimmed}`;
 }
 
 export interface HeadingHierarchyOptions {
@@ -131,7 +138,7 @@ export function validateWriterSectionProse(
   const hierarchyIssue = headingHierarchyIssue(sectionText, options);
   if (hierarchyIssue != null) return { text: null, issue: hierarchyIssue };
 
-  if (!/\[E\d+\]/u.test(sectionText)) {
+  if (!hasShortCitationTag(sectionText)) {
     return { text: null, issue: "contains no cite-ready [E#] evidence tag" };
   }
   if (!sectionProseIsComplete(sectionText)) {
@@ -175,7 +182,7 @@ export function validateWriterSubsectionProse(content: string, expectedSubTitle:
     subsectionText = normalizeSubsectionHeading(completed.slice(h3.start).trim(), expectedSubTitle);
   }
 
-  if (!/\[E\d+\]/u.test(subsectionText)) {
+  if (!hasShortCitationTag(subsectionText)) {
     return { text: null, issue: "contains no cite-ready [E#] evidence tag" };
   }
   if (!sectionProseIsComplete(subsectionText, 200)) {
@@ -205,7 +212,7 @@ export function validateChapterLeadProse(content: string, expectedTitle: string)
   const hierarchyIssue = headingHierarchyIssue(leadText, { forbidH3: true });
   if (hierarchyIssue != null) return { text: null, issue: hierarchyIssue };
 
-  if (!/\[E\d+\]/u.test(leadText)) {
+  if (!hasShortCitationTag(leadText)) {
     return { text: null, issue: "contains no cite-ready [E#] evidence tag" };
   }
   if (!sectionProseIsComplete(leadText, 80)) {
@@ -361,7 +368,7 @@ export function validateSingleRevisedSection(
       issue: `section "${expectedTitle}" contains a raw UNAVAILABLE: protocol line in prose; fold any unresolved caveat inline as scientific prose`,
     };
   }
-  if (!/\[E\d+\]/u.test(trimmed)) {
+  if (!hasShortCitationTag(trimmed)) {
     return { text: null, issue: `section "${expectedTitle}" contains no cite-ready [E#] evidence tag` };
   }
   if (!sectionProseIsComplete(trimmed)) {

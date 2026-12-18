@@ -6,7 +6,12 @@ import type { DrEvidenceItem, DrEvidencePassage, DrReportReference } from "@/Typ
 import { DATABASE_SOURCES } from "@/Types/Database";
 import { renumberFigureCaptions, renumberTableCaptions } from "@/Lib/Report/Figures";
 import { renumberBoxTitles } from "@/Lib/Report/CalloutBoxes";
-import { canonicalCitationRegex, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
+import {
+  canonicalCitationRegex,
+  extractCanonicalCitationIds,
+  SHORT_TAG_BRACKET_SOURCE,
+} from "@/Lib/Report/CitationRepair";
+import { mapOutsideFencedCode, stripFencedCode } from "@/Lib/Report/MarkdownCode";
 import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { normalizeEvidenceDoi, normalizeEvidencePmid, paperIdentityGroups } from "@/Lib/Evidence/EvidenceIdentity";
 import { sectionHasSingleExpectedH2 } from "@/Lib/Report/SectionProse";
@@ -195,18 +200,22 @@ export function assembleReport(
   }
   const cleanAbstract = abstract.trim();
   const fullText = [cleanAbstract, ...sections.map((s) => s.text)].join("\n\n");
-  const preAssemblyNumbered = [...new Set([...fullText.matchAll(/\[(\d+)\]/gu)].map((match) => match[0]))];
-  const unresolvedShortTags = [...new Set([...fullText.matchAll(/\[(E\d+)\]/gu)].map((match) => match[1]!))];
-  if (preAssemblyNumbered.length > 0 || unresolvedShortTags.length > 0 || fullText.includes("[INVALID_CITATION:")) {
+  const proseOnly = stripFencedCode(fullText);
+  const preAssemblyNumbered = [...new Set([...proseOnly.matchAll(/[［\[](\d+)[］\]]/gu)].map((match) => match[0]))];
+  const unresolvedShortTags = [
+    ...new Set([...proseOnly.matchAll(new RegExp(SHORT_TAG_BRACKET_SOURCE, "gu"))].map((match) => match[0])),
+  ];
+  const hasInvalidPlaceholder = /[［\[]INVALID_CITATION:/u.test(proseOnly);
+  if (preAssemblyNumbered.length > 0 || unresolvedShortTags.length > 0 || hasInvalidPlaceholder) {
     throw new Error(
-      `Report assembly refused invalid pre-assembly citation syntax: numbered=${preAssemblyNumbered.join(",") || "none"}; unresolved=${unresolvedShortTags.join(",") || "none"}; invalidPlaceholder=${fullText.includes("[INVALID_CITATION:")}`,
+      `Report assembly refused invalid pre-assembly citation syntax: numbered=${preAssemblyNumbered.join(",") || "none"}; unresolved=${unresolvedShortTags.join(",") || "none"}; invalidPlaceholder=${hasInvalidPlaceholder}`,
     );
   }
 
   // Step 1: Collect canonical citations in order of first appearance.
   const seenCanonicalIds: string[] = [];
   const seenSet = new Set<string>();
-  for (const canonicalId of extractCanonicalCitationIds(fullText)) {
+  for (const canonicalId of extractCanonicalCitationIds(proseOnly)) {
     if (!seenSet.has(canonicalId)) {
       seenSet.add(canonicalId);
       seenCanonicalIds.push(canonicalId);
@@ -267,28 +276,29 @@ export function assembleReport(
 
   // Step 3: Replace canonical tags with [N]. Unmatched tags were rejected above; no factual claim
   // can lose its citation silently during formatting.
-  const remapCitations = (text: string): string => {
-    const remapped = text.replace(canonicalCitationRegex(), (_tag, canonicalId: string) => {
-      const num = canonicalIdToNum.get(canonicalId);
-      if (num == null || num <= 0) throw new Error(`Missing reference number for ${canonicalId}`);
-      return `[${num}]`;
+  const remapCitations = (text: string): string =>
+    mapOutsideFencedCode(text, (part) => {
+      const remapped = part.replace(canonicalCitationRegex(), (_tag, canonicalId: string) => {
+        const num = canonicalIdToNum.get(canonicalId);
+        if (num == null || num <= 0) throw new Error(`Missing reference number for ${canonicalId}`);
+        return `[${num}]`;
+      });
+      // Different chunks from one paper can appear more than once in the same citation cluster,
+      // including non-adjacent repeats such as [22][21][22]. Preserve first-seen order and emit each
+      // bibliographic source only once per cluster.
+      return remapped.replace(/\[\d+\](?:[ \t]*\[\d+\])+/g, (cluster) => {
+        const seen = new Set<string>();
+        return [...cluster.matchAll(/\[(\d+)\]/g)]
+          .map((match) => match[1]!)
+          .filter((refNum) => {
+            if (seen.has(refNum)) return false;
+            seen.add(refNum);
+            return true;
+          })
+          .map((refNum) => `[${refNum}]`)
+          .join("");
+      });
     });
-    // Different chunks from one paper can appear more than once in the same citation cluster,
-    // including non-adjacent repeats such as [22][21][22]. Preserve first-seen order and emit each
-    // bibliographic source only once per cluster.
-    return remapped.replace(/\[\d+\](?:[ \t]*\[\d+\])+/g, (cluster) => {
-      const seen = new Set<string>();
-      return [...cluster.matchAll(/\[(\d+)\]/g)]
-        .map((match) => match[1]!)
-        .filter((refNum) => {
-          if (seen.has(refNum)) return false;
-          seen.add(refNum);
-          return true;
-        })
-        .map((refNum) => `[${refNum}]`)
-        .join("");
-    });
-  };
 
   const remappedAbstract = remapCitations(abstract);
   const remappedSections = sections.map((s) => ({ ...s, text: remapCitations(s.text) }));
@@ -380,8 +390,8 @@ export function auditEvidenceCoverage(
   const citedClinicalTrials = references.filter((reference) => reference.kind === "clinical_trial").length;
   const citedFdaLabels = references.filter((reference) => reference.kind === "fda_label").length;
   const citedFdaSafetySnapshots = references.filter((reference) => reference.kind === "fda_safety").length;
-  // Count canonical tags in pre-assembly text that assembly could not map to the mixed registry.
-  const unmatchedCitations = extractCanonicalCitationIds(preAssemblyText).filter(
+  // Count canonical tags in pre-assembly prose that assembly could not map to the mixed registry.
+  const unmatchedCitations = extractCanonicalCitationIds(stripFencedCode(preAssemblyText)).filter(
     (canonicalId) => !evidenceRegistry.has(canonicalId),
   ).length;
 
