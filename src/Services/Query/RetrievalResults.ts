@@ -3,6 +3,7 @@ import { ConflictError } from "@/Lib/Errors/ApiError";
 import { batchGetPaperSummaries, batchGetReadingLocations } from "@/Services/Library/PaperRepository";
 import type { CandidateEvidence } from "@/Types/Query";
 import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
+import { chunkTypeFromObjectType } from "@/Lib/Evidence/EvidenceBlocks";
 
 /** Shared MCP/DR result projection: chunkIndex is a source locator, never a search rank. */
 /**
@@ -47,12 +48,7 @@ export function buildRetrieveResults(
       pmid: meta?.pmid ?? null,
       impactFactor: meta?.impactFactor ?? null,
       quartile: meta?.quartile ?? null,
-      chunkType:
-        candidate.objectType === "table"
-          ? "table"
-          : candidate.objectType === "chart" || candidate.objectType === "diagram"
-            ? "figure_caption"
-            : "text",
+      chunkType: chunkTypeFromObjectType(candidate.objectType),
       pageNumber: candidate.pageNum,
       ...(nameSentenceFunctions
         ? {

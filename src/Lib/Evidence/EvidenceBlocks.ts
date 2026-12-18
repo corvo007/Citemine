@@ -7,6 +7,13 @@ export function formatChunkLabel(chunkIndex: number): string {
   return `chunk ${chunkIndex}`;
 }
 
+/** Map an evidence object's stored `objectType` to `RetrieveResult["chunkType"]` (shared by search and read_paper). */
+export function chunkTypeFromObjectType(objectType: string | null | undefined): RetrieveResult["chunkType"] {
+  if (objectType === "table") return "table";
+  if (objectType === "chart" || objectType === "diagram") return "figure_caption";
+  return "text";
+}
+
 /**
  * Abstracts for the study context of DR results: `byPaper` holds those not yet given to this agent;
  * `given` maps each paper whose abstract the agent has read to the passage that carried it, and grows here.
