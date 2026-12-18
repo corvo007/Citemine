@@ -5,7 +5,6 @@ import { runWithLogContext, log } from "@/Lib/Logger";
 import { recordRunFirstEvidence, recordRunFunnel, recordRunPlan, recordRunStage } from "@/Lib/Telemetry/RunAccumulator";
 import {
   updateQueryStatus,
-  insertQueryFilters,
   updateQueryAnswer,
   finalizeQuery,
   finalizeQueryAbort,
@@ -143,12 +142,9 @@ export async function executeQuery(
         ctx.tracer.event("fts_only_degradation", { attrs: { reason: "embedding_provenance_unverified_or_changed" } });
       }
 
-      // Persist query record (status=searching) — row already exists with status "queued" from route
+      // Persist query record (status=searching) — row already exists with status "queued" from route,
+      // which stored the request's filters and answer instructions with it.
       updateQueryStatus(queryId, "searching");
-
-      if (filters !== undefined) {
-        insertQueryFilters(queryId, filters);
-      }
 
       // Why each listed passage bears on the question, shown on every run beside the answer, which does
       // not wait for it. The aspects arrive beside retrieval.

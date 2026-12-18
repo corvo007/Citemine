@@ -1,7 +1,7 @@
 import { db } from "@/DB/Client";
-import { queries, queryFilters, contexts, evidenceObjects, media, works, queryGroupMembers } from "@/DB/Schema";
+import { queries, contexts, evidenceObjects, media, works, queryGroupMembers } from "@/DB/Schema";
 import { safeParseAuthors } from "@/Lib/Paper/StoredAuthors";
-import { timingsSchema, jsonArraySchema } from "@/Types/Query";
+import { timingsSchema, jsonArraySchema, queryFiltersSchema } from "@/Types/Query";
 import type { LiteraturePreference, QueryFilters, QueryListParams } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";
 import {
@@ -25,23 +25,6 @@ import { enclosingSectionKinds } from "@/Services/Library/SectionKinds";
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
   db.update(queries).set({ status }).where(eq(queries.id, queryId)).run();
-}
-
-/** Persist user/planner filters for a query. Boolean fields are stored as 0/1 integers. */
-export function insertQueryFilters(queryId: string, filters: QueryFilters): void {
-  db.insert(queryFilters)
-    .values({
-      queryId,
-      minYear: filters.minYear,
-      maxYear: filters.maxYear,
-      minCitationCount: filters.minCitationCount,
-      minSourceQuality: filters.minSourceQuality,
-      minImpactFactor: filters.minImpactFactor,
-      maxSciQuartile: filters.maxSciQuartile,
-      excludeWarned: filters.excludeWarned === true ? 1 : 0,
-      excludeRetracted: filters.excludeRetracted === true ? 1 : 0,
-    })
-    .run();
 }
 
 /** Name a run (the title generated from its question). */
@@ -243,10 +226,12 @@ export function clearQueryError(queryId: string): void {
     .run();
 }
 
-/** Empty a quick search's results so it can run again in place: filters, evidence, media and answer. */
+/**
+ * Empty a quick search's results so it can run again in place: evidence, media and answer. What the
+ * request asked for (question, mode, scope, filters, answer instructions) stays for the rerun.
+ */
 export function clearQueryResults(queryId: string): void {
   db.transaction((tx) => {
-    tx.delete(queryFilters).where(eq(queryFilters.queryId, queryId)).run();
     tx.delete(media).where(eq(media.queryId, queryId)).run();
     tx.delete(contexts).where(eq(contexts.queryId, queryId)).run();
     tx.update(queries)
@@ -280,6 +265,8 @@ export function insertQuery(
   listOnly: boolean,
   mentions: PaperMention[],
   preference: LiteraturePreference,
+  /** The request's own filters and answer instructions, stored whole so a rerun applies them again. */
+  asked: { filters?: QueryFilters; customPrompt?: string } = {},
 ): void {
   db.insert(queries)
     .values({
@@ -291,9 +278,16 @@ export function insertQuery(
       listOnly,
       preference,
       mentions: JSON.stringify(mentions),
+      filters: asked.filters != null ? JSON.stringify(asked.filters) : null,
+      customPrompt: asked.customPrompt ?? null,
       status: "queued",
     })
     .run();
+}
+
+/** A run's stored request filters, read as the request schema reads them. */
+function parseStoredFilters(filters: string | null): QueryFilters | undefined {
+  return filters != null ? queryFiltersSchema.parse(JSON.parse(filters)) : undefined;
 }
 
 /** A run's own fields, without its evidence or report references: for checking, replaying or restarting it. */
@@ -310,13 +304,22 @@ export function getQueryStatus(queryId: string) {
       listOnly: queries.listOnly,
       preference: queries.preference,
       mentions: queries.mentions,
+      filters: queries.filters,
+      customPrompt: queries.customPrompt,
       errorMessage: queries.errorMessage,
       errorCode: queries.errorCode,
     })
     .from(queries)
     .where(eq(queries.id, queryId))
     .get();
-  return row != null ? { ...row, mentions: paperMentionsSchema.parse(JSON.parse(row.mentions)) } : null;
+  return row != null
+    ? {
+        ...row,
+        mentions: paperMentionsSchema.parse(JSON.parse(row.mentions)),
+        filters: parseStoredFilters(row.filters),
+        customPrompt: row.customPrompt ?? undefined,
+      }
+    : null;
 }
 
 /** How a run ended as stored: its status, error code and Deep Research cost. */
@@ -568,6 +571,7 @@ export function getQueryWithContexts(queryId: string) {
     rationaleNotice:
       row.rationaleNotice !== null ? evidenceRationaleNoticeSchema.parse(JSON.parse(row.rationaleNotice)) : null,
     mentions: paperMentionsSchema.parse(JSON.parse(row.mentions)),
+    filters: parseStoredFilters(row.filters) ?? null,
     contexts: ctxRows.map((ctx) => {
       const work = ctx.workId != null ? workById.get(ctx.workId) : undefined;
       const paper = ctx.workId != null ? papers.get(ctx.workId) : undefined;
