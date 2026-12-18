@@ -79,6 +79,8 @@ async function race(
     e.name = "AbortError";
     throw e;
   }
+  const raceAc = new AbortController();
+  const raceSignal = signal != null ? AbortSignal.any([signal, raceAc.signal]) : raceAc.signal;
   const promises = active.map(async (config) => {
     const sp = traceOpts?.tracer?.startSpan(`ocr:${config.provider}`, {
       kind: "tool",
@@ -86,7 +88,7 @@ async function race(
       tid: traceOpts.tid,
     });
     try {
-      const regions = await callProvider(config, pdfPath, skipImages, signal, stageTarget(traceOpts, sp?.id));
+      const regions = await callProvider(config, pdfPath, skipImages, raceSignal, stageTarget(traceOpts, sp?.id));
       sp?.setAttr("regionCount", regions.length);
       sp?.setAttr(
         "output_chars",
@@ -94,8 +96,12 @@ async function race(
       );
       return { regions, provider: config.provider };
     } catch (err) {
-      sp?.setStatus("error");
-      sp?.setAttr("error.type", err instanceof Error ? err.constructor.name : "unknown");
+      if (raceAc.signal.aborted && signal?.aborted !== true) {
+        sp?.setAttr("cancelled_by_race_winner", true);
+      } else {
+        sp?.setStatus("error");
+        sp?.setAttr("error.type", err instanceof Error ? err.constructor.name : "unknown");
+      }
       throw err;
     } finally {
       sp?.end();
@@ -122,6 +128,8 @@ async function race(
       throw new ServiceUnavailableError(`All OCR providers failed:\n${messages.join("\n")}`, "ocr");
     }
     throw err;
+  } finally {
+    raceAc.abort();
   }
 }
 
