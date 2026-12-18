@@ -90,9 +90,12 @@ export type LiteraturePreference = z.infer<typeof literaturePreferenceSchema>;
 
 // --- Route request body schema (used by Queries route) ---
 
+/** Generous upper bound for POST /api/queries question (supports long Deep Research memos while rejecting unbounded payloads). */
+export const MAX_QUERY_QUESTION_CHARS = 50_000;
+
 /** POST /api/queries body */
 export const queryBodySchema = z.object({
-  question: z.string().trim().min(1).transform(collapseRepeatedPaste),
+  question: z.string().trim().min(1).max(MAX_QUERY_QUESTION_CHARS).transform(collapseRepeatedPaste),
   searchMode: searchModeSchema.default("local"),
   /** Library to search; omitted or null searches every library. Not for deep_research, which collects its own. */
   libraryId: z.string().min(1).nullable().optional(),
