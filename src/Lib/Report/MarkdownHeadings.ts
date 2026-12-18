@@ -1,3 +1,5 @@
+import { fencedCodeBlocks } from "@/Lib/Report/MarkdownCode";
+
 export interface MarkdownHeading {
   level: number;
   title: string;
@@ -55,20 +57,14 @@ function setextTitleCandidate(line: string): string | null {
  */
 export function extractMarkdownHeadings(markdown: string): MarkdownHeading[] {
   const lines = markdownLines(markdown);
+  const fences = fencedCodeBlocks(markdown);
   const headings: MarkdownHeading[] = [];
-  let fence: { marker: "`" | "~"; length: number } | null = null;
+  let fenceIdx = 0;
 
   for (const [index, line] of lines.entries()) {
-    if (fence != null) {
-      const close = new RegExp(`^ {0,3}${fence.marker === "`" ? "`" : "~"}{${fence.length},}[ \\t]*$`, "u");
-      if (close.test(line.text)) fence = null;
-      continue;
-    }
-
-    const fenceStart = /^ {0,3}(`{3,})(?:[^`]*)$/u.exec(line.text) ?? /^ {0,3}(~{3,}).*$/u.exec(line.text);
-    const sequence = fenceStart?.[1];
-    if (sequence != null) {
-      fence = { marker: sequence.startsWith("`") ? "`" : "~", length: sequence.length };
+    while (fenceIdx < fences.length && (fences[fenceIdx]?.end ?? 0) <= line.start) fenceIdx++;
+    const activeFence = fences[fenceIdx];
+    if (activeFence != null && line.start >= activeFence.start && line.start < activeFence.end) {
       continue;
     }
 
