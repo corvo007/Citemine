@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { collapseRepeatedPaste } from "@/Lib/Query/InputNormalize";
+import { collapseRepeatedPaste } from "@/Types/InputNormalize";
 import { sseEvidenceEventSchema } from "@/Types/Query";
 import { domainReferenceSchema } from "@/Types/DomainReference";
 import { paperMentionsSchema } from "@/Types/Library";

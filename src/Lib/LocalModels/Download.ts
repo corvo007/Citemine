@@ -396,6 +396,7 @@ async function fetchOnce(
         hash = createHash("sha256");
       }
       let written = offset;
+      if (res.body == null) throw new Error(`${host} returned an empty response body for ${file.path}`);
       const reader = res.body.getReader();
       const cancelBody = (): void => {
         void reader.cancel().catch(() => undefined);

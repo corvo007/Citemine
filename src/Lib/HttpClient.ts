@@ -131,7 +131,7 @@ async function fetchWithNodeTls(
   headers: Record<string, string>,
   cookieJar: CookieJar = jar,
   defaultTimeoutMs: number = DEFAULT_TIMEOUT_MS,
-): Promise<ImpitResponse> {
+): Promise<HttpResponse> {
   const timeoutSignal = AbortSignal.timeout(opts.timeout ?? defaultTimeoutMs);
   const combinedSignal = opts.signal != null ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
   const followRedirects = (opts.redirect ?? "follow") === "follow";
@@ -181,8 +181,7 @@ async function fetchWithNodeTls(
         currentUrl = nextUrl;
         continue;
       }
-      const compatible = res as unknown as ImpitResponse;
-      return opts.signal != null ? abortAwareBody(compatible, opts.signal) : compatible;
+      return opts.signal != null ? abortAwareBody(res, opts.signal) : res;
     }
   } catch (err) {
     opts.signal?.throwIfAborted();
@@ -191,9 +190,9 @@ async function fetchWithNodeTls(
 }
 
 /** Per-session fetch client backed by Node's TLS stack (honors NODE_EXTRA_CA_CERTS) with an isolated cookie jar. */
-export function createNodeTlsClient(cookieJar: CookieJar, defaultTimeoutMs = DEFAULT_TIMEOUT_MS): Pick<Impit, "fetch"> {
+export function createNodeTlsClient(cookieJar: CookieJar, defaultTimeoutMs = DEFAULT_TIMEOUT_MS): HttpClientLike {
   return {
-    async fetch(resource, init = {}): Promise<ImpitResponse> {
+    async fetch(resource, init = {}): Promise<HttpResponse> {
       const url =
         typeof resource === "string" ? resource : resource instanceof URL ? resource.toString() : resource.url;
       return fetchWithNodeTls(url, init, toHeaderRecord(init.headers), cookieJar, defaultTimeoutMs);
@@ -203,6 +202,24 @@ export function createNodeTlsClient(cookieJar: CookieJar, defaultTimeoutMs = DEF
 
 type FetchOpts = NonNullable<Parameters<Impit["fetch"]>[1]>;
 
+/** Shared structural response contract satisfied by both ImpitResponse and native Fetch Response. */
+export interface HttpResponse {
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: Headers;
+  readonly ok: boolean;
+  readonly url: string;
+  readonly body: ReadableStream<Uint8Array> | null;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  bytes(): Promise<Uint8Array>;
+  text(): Promise<string>;
+  json(): Promise<unknown>;
+}
+
+export interface HttpClientLike {
+  fetch(resource: Parameters<Impit["fetch"]>[0], init?: FetchOpts): Promise<HttpResponse>;
+}
+
 /** Normalize opts.headers to a plain Record — handles Headers objects, arrays, and plain objects. */
 function toHeaderRecord(raw: FetchOpts["headers"]): Record<string, string> {
   if (raw == null) return {};
@@ -211,15 +228,13 @@ function toHeaderRecord(raw: FetchOpts["headers"]): Record<string, string> {
   return raw as Record<string, string>;
 }
 
-type ImpitResponse = Awaited<ReturnType<Impit["fetch"]>>;
-
 /**
  * impit rejects a stop that lands before the response with the signal's AbortError, but one that lands
  * while the body is read with a plain `Error("impit: Request was aborted through AbortSignal")`, which
  * every `name === "AbortError"` check takes for a failure. Body reads rethrow the same AbortError.
  * (`text()` reads through `bytes()`.)
  */
-function abortAwareBody(res: ImpitResponse, signal: AbortSignal): ImpitResponse {
+function abortAwareBody<T extends HttpResponse>(res: T, signal: AbortSignal): T {
   const guard =
     <T>(read: () => Promise<T>) =>
     async (): Promise<T> => {
@@ -238,7 +253,7 @@ function abortAwareBody(res: ImpitResponse, signal: AbortSignal): ImpitResponse 
 
 /** Shared HTTP client with connection pooling + cookie persistence + auto UA. */
 export const http = {
-  async fetch(url: string, opts: FetchOpts = {}): ReturnType<Impit["fetch"]> {
+  async fetch(url: string, opts: FetchOpts = {}): Promise<HttpResponse> {
     const userHeaders = toHeaderRecord(opts.headers);
     const headers: Record<string, string> = {
       "User-Agent": selectUserAgent(url),

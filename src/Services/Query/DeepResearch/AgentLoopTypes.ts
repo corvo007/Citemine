@@ -1,5 +1,6 @@
 /** The contract between the DR agent loop and its callers: tool context, executor, policies, stats and result. */
 
+import { z } from "zod";
 import { type ChatMessage, type ToolCall, type LlmToolResponse } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
@@ -78,22 +79,31 @@ export interface ToolExecutor {
 }
 
 /** Cumulative stats for an agent loop run */
-export interface AgentLoopStats {
-  steps: number;
-  toolCalls: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-  cachedInputTokens: number;
-  cacheCreationTokens: number;
-  totalDurationMs: number;
+export const agentLoopStatsSchema = z.object({
+  steps: z.number(),
+  toolCalls: z.number(),
+  totalInputTokens: z.number(),
+  totalOutputTokens: z.number(),
+  cachedInputTokens: z.number(),
+  cacheCreationTokens: z.number(),
+  totalDurationMs: z.number(),
   /** Model's context window size (null if unknown) */
-  contextWindow: number | null;
+  contextWindow: z.number().nullable(),
   /** Peak context utilization (0-1, null if contextWindow unknown) */
-  peakUtilization: number | null;
+  peakUtilization: z.number().nullable(),
   /** Estimated cost in USD (null if model pricing unknown) */
-  estimatedCost: number | null;
-  stepTimings: Array<{ step: number; tool: string; durationMs: number; inputTokens: number; outputTokens: number }>;
-}
+  estimatedCost: z.number().nullable(),
+  stepTimings: z.array(
+    z.object({
+      step: z.number(),
+      tool: z.string(),
+      durationMs: z.number(),
+      inputTokens: z.number(),
+      outputTokens: z.number(),
+    }),
+  ),
+});
+export type AgentLoopStats = z.infer<typeof agentLoopStatsSchema>;
 
 export interface AgentLoopResult {
   messages: ChatMessage[];

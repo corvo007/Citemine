@@ -1,9 +1,15 @@
 /** Semantic Scholar website session client: the AWS WAF token, the UI version, and GET / POST on the site's own API. Used by the S2 website search and reference providers. */
-import { Impit, type ImpitResponse } from "impit";
+import { Impit } from "impit";
 import { CookieJar } from "tough-cookie";
 import { z } from "zod";
 import { ProviderError } from "@/Lib/Errors/ApiError";
-import { createNodeTlsClient, getActiveGlobalProxyUrl, hasCustomNodeCaBundle } from "@/Lib/HttpClient";
+import {
+  createNodeTlsClient,
+  getActiveGlobalProxyUrl,
+  hasCustomNodeCaBundle,
+  type HttpClientLike,
+  type HttpResponse,
+} from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { getS2BrowserProfile, type S2BrowserProfile } from "@/Providers/Clients/SemanticScholarBrowserProfile";
 import {
@@ -41,7 +47,7 @@ interface SessionOptions extends InternalSearchOptions {
   profile: S2BrowserProfile;
 }
 
-type S2HttpClient = Pick<Impit, "fetch">;
+type S2HttpClient = HttpClientLike;
 
 /** A browser session on the S2 website: the WAF token (in the client's cookie jar) and the UI version its API calls need. */
 export interface S2WebSession {
@@ -296,7 +302,7 @@ function parseJson(text: string, stage: string): unknown {
 
 function ensureStatus(
   stage: string,
-  response: ImpitResponse,
+  response: HttpResponse,
   bodyLength: number,
   allowed: readonly number[] = [200],
 ): void {

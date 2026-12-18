@@ -20,6 +20,13 @@ const DEFAULT_CONCURRENCY = 16;
 const vllmEmbeddingResponseSchema = z
   .object({
     data: z.array(z.object({ embedding: z.array(z.number().finite()) }).passthrough()),
+    usage: z
+      .object({
+        prompt_tokens: z.number().optional(),
+        total_tokens: z.number().optional(),
+      })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 
@@ -126,9 +133,7 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
         "vllm-embedding",
       );
     }
-    const raw = parsed as unknown as Record<string, unknown>;
-    const usage = raw.usage as Record<string, number> | undefined;
-    return { vector: vec, inputTokens: usage?.prompt_tokens ?? usage?.total_tokens ?? 0 };
+    return { vector: vec, inputTokens: parsed.usage?.prompt_tokens ?? parsed.usage?.total_tokens ?? 0 };
   }
 
   private authHeaders(): Record<string, string> {

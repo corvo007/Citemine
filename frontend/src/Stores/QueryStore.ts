@@ -1,10 +1,11 @@
+import { z } from "zod";
 import { runErrorMessage } from "@/Lib/Errors";
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/Lib/Sse/Events";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { progressDetailMessage, statusDetailMessage } from "@/Lib/Progress";
 import { asRecord } from "@/Lib/Records";
-import type { SseEvidenceEvent } from "@/Lib/Api/Types";
+import { sseEvidenceEventSchema } from "@/Types/Query";
 import {
   evidenceConceptsSchema,
   evidenceRationaleEventSchema,
@@ -13,7 +14,23 @@ import {
   type EvidenceRationaleNotice,
 } from "@/Types/EvidenceRationale";
 
-export type EvidenceEvent = SseEvidenceEvent & { replay?: boolean; [key: string]: unknown };
+const evidenceEventSchema = sseEvidenceEventSchema
+  .extend({
+    summary: sseEvidenceEventSchema.shape.summary.default(""),
+    score: sseEvidenceEventSchema.shape.score.default(0),
+    sourceText: sseEvidenceEventSchema.shape.sourceText.default(null),
+    docTitle: sseEvidenceEventSchema.shape.docTitle.default(null),
+    docAuthors: sseEvidenceEventSchema.shape.docAuthors.default(null),
+    docYear: sseEvidenceEventSchema.shape.docYear.default(null),
+    docQuartile: sseEvidenceEventSchema.shape.docQuartile.default(null),
+    fullTextAvailable: sseEvidenceEventSchema.shape.fullTextAvailable.default(false),
+    media: sseEvidenceEventSchema.shape.media.default([]),
+    sectionKind: sseEvidenceEventSchema.shape.sectionKind.default(null),
+    replay: z.boolean().optional(),
+  })
+  .passthrough();
+
+export type EvidenceEvent = z.infer<typeof evidenceEventSchema>;
 
 export interface QueryRunState {
   queryId: string | null;
@@ -81,7 +98,10 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
       const detail = progressDetailMessage(data);
       // The reranked set follows the "evidence" stage; anything still marked as a retrieval preview
       // was not selected and goes away.
-      const evidence = level === "stage" && stage === "evidence" ? state.evidence.filter((item) => item.preliminary !== true) : state.evidence;
+      const evidence =
+        level === "stage" && stage === "evidence"
+          ? state.evidence.filter((item) => item.preliminary !== true)
+          : state.evidence;
       return {
         ...state,
         evidence,
@@ -91,8 +111,10 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
     }
     case "title":
       return { ...state, title: readTitle(data) ?? state.title };
-    case "evidence":
-      return { ...state, evidence: upsertEvidence(state.evidence, data as unknown as EvidenceEvent) };
+    case "evidence": {
+      const parsed = evidenceEventSchema.safeParse(data);
+      return parsed.success ? { ...state, evidence: upsertEvidence(state.evidence, parsed.data) } : state;
+    }
     case "evidence_concepts": {
       const concepts = evidenceConceptsSchema.safeParse(data.concepts);
       return { ...state, concepts: concepts.success ? concepts.data : state.concepts };
@@ -107,7 +129,9 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
     }
     case "evidence_rationale": {
       const batch = evidenceRationaleEventSchema.safeParse(data);
-      const byContext = new Map(batch.success ? batch.data.items.map((entry) => [entry.contextId, entry.rationale]) : []);
+      const byContext = new Map(
+        batch.success ? batch.data.items.map((entry) => [entry.contextId, entry.rationale]) : [],
+      );
       return {
         ...state,
         evidence: state.evidence.map((item) => {
@@ -156,7 +180,6 @@ function upsertEvidence(current: EvidenceEvent[], next: EvidenceEvent): Evidence
   copy[index] = { ...copy[index], ...next, preliminary: next.preliminary === true };
   return copy;
 }
-
 
 function readText(data: Record<string, unknown>): string {
   return typeof data.text === "string" ? data.text : "";

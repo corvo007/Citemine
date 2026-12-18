@@ -5,7 +5,7 @@ import { eq, gt, gte, and, desc, inArray, max, or, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import type { SseEventType } from "@/Types/Query";
-import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
+import { agentLoopStatsSchema, type AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { recordRunDrEvent } from "@/Lib/Telemetry/RunAccumulator";
 
 /** A running run's last seq and its agents' summed stats, read back from its stored events when absent. */
@@ -287,9 +287,8 @@ function deriveAgentStatus(eventType: SseEventType, data: unknown): Record<strin
 
 function extractStats(data: unknown): AgentLoopStats | null {
   const record = getRecord(data);
-  const stats = getRecord(record?.["stats"]);
-  if (stats == null) return null;
-  return stats as unknown as AgentLoopStats;
+  const parsed = agentLoopStatsSchema.safeParse(record?.["stats"]);
+  return parsed.success ? parsed.data : null;
 }
 
 /** The run's stats as its last stats event left them: a resumed run counts the agents before it. */

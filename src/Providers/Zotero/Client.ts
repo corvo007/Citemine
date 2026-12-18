@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { http } from "@/Lib/HttpClient";
-import type { ImpitResponse } from "impit";
+import { http, type HttpResponse } from "@/Lib/HttpClient";
 import { ConnectorOfflineError, ProviderError } from "@/Lib/Errors/ApiError";
 import { fail, ok, type Result } from "@/Lib/Result";
 import type { ZoteroConfig } from "@/Types/Settings";
@@ -50,7 +49,7 @@ export function createZoteroClient(config: ZoteroConfig) {
     url: string,
     opts: Omit<HttpOpts, "headers">,
     headers: Record<string, string> = {},
-  ): Promise<ImpitResponse> {
+  ): Promise<HttpResponse> {
     try {
       return await http.fetch(url, { ...opts, headers: { "User-Agent": USER_AGENT, ...headers, Host: LOOPBACK_HOST } });
     } catch (err) {
@@ -62,7 +61,7 @@ export function createZoteroClient(config: ZoteroConfig) {
     }
   }
 
-  async function zoteroFetch(url: string, signal?: AbortSignal): Promise<ImpitResponse> {
+  async function zoteroFetch(url: string, signal?: AbortSignal): Promise<HttpResponse> {
     const res = await zoteroHttp(url, { timeout: TIMEOUT_MS, signal });
     if (!res.ok) {
       throw new ProviderError(`Zotero API error: ${res.status} ${res.statusText} for ${url}`, "zotero");
@@ -70,13 +69,13 @@ export function createZoteroClient(config: ZoteroConfig) {
     return res;
   }
 
-  async function parseEnvelopes(res: ImpitResponse): Promise<ZoteroEnvelope[]> {
+  async function parseEnvelopes(res: HttpResponse): Promise<ZoteroEnvelope[]> {
     const raw = z.array(z.unknown()).parse(await res.json());
     return raw.map((r) => zoteroEnvelopeSchema.parse(r));
   }
 
   /** Server ID header (Zotero 10+); null on older versions */
-  function readServerId(res: ImpitResponse): string | null {
+  function readServerId(res: HttpResponse): string | null {
     const id = res.headers.get("Zotero-Server-ID");
     return id != null && id !== "" ? id : null;
   }
@@ -86,7 +85,7 @@ export function createZoteroClient(config: ZoteroConfig) {
    * The failure says why: no answer at the address, or what Zotero answered instead.
    */
   async function pingZotero(): Promise<Result<void>> {
-    let res: ImpitResponse;
+    let res: HttpResponse;
     try {
       res = await zoteroHttp(`${ZOTERO_API}/items?limit=1`, { timeout: Math.min(TIMEOUT_MS, 3_000) });
     } catch (err) {
@@ -111,7 +110,7 @@ export function createZoteroClient(config: ZoteroConfig) {
     base: string,
     query: string,
     signal: AbortSignal | undefined,
-    onPage?: (res: ImpitResponse) => void,
+    onPage?: (res: HttpResponse) => void,
   ): Promise<ZoteroEnvelope[]> {
     const items: ZoteroEnvelope[] = [];
     let start = 0;
