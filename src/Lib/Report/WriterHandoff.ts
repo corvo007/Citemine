@@ -1,5 +1,6 @@
 /** The handoff note a DR section writer appends inside its fence: extracting and stripping it. Pure. */
 
+import { stripFencedCode } from "@/Lib/Report/MarkdownCode";
 import { HANDOFF_START } from "@/Lib/Report/WriterFences";
 
 // ── Handoff fence utilities ───────────────────────────────────
@@ -19,7 +20,7 @@ export function extractHandoffFromText(text: string): string {
 
 /** Whether prose contains a raw UNAVAILABLE: protocol line outside fenced code blocks. */
 export function hasUnavailableProtocolLine(text: string): boolean {
-  const withoutFences = text.replace(/```[\s\S]*?```/gu, "");
+  const withoutFences = stripFencedCode(text);
   return /^[ \t]*(?:[*_]{0,2})UNAVAILABLE\s*:/mu.test(withoutFences);
 }
 
@@ -47,10 +48,11 @@ export function hasUnavailableHandoffItems(notes: readonly string[]): boolean {
 /** The prose alone: the reply up to HANDOFF_START.
  *  Falls back to heading-based detection for models that ignore the marker instruction. */
 export function stripHandoffFromText(text: string): string {
-  // Strategy 1: the requested HANDOFF_START line. Past the first 200 characters, or the reply is
-  // a handoff with no prose, which the caller's own validation rejects.
+  // Strategy 1: explicit HANDOFF_START marker. Strip from any offset (>= 0) so short chapter leads
+  // never leak protocol markers or handoff notes, and handoff-only replies become empty for callers
+  // to reject. The 200-char floor applies only to marker-free heuristic fallbacks below.
   const startIdx = text.indexOf(HANDOFF_START);
-  if (startIdx > 200) return text.slice(0, startIdx).trimEnd();
+  if (startIdx >= 0) return text.slice(0, startIdx).trimEnd();
 
   // Strategy 2: explicit heading fallback (model ignored marker instruction). DeepSeek often
   // emits a bold "Handoff for Section..." label instead of the requested fence.

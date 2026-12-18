@@ -2,6 +2,8 @@ import { validateMermaidSyntax } from "@/Lib/Report/Mermaid";
 import { FIGURE_PLAN_TYPES, MAX_FIGURES_PER_REPORT } from "@/Types/DeepResearch";
 import { extractMarkdownH2s } from "@/Lib/Report/MarkdownHeadings";
 import { stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
+import { canonicalCitationRegex, hasCitationTag } from "@/Lib/Report/CitationRepair";
+import { fencedCodeBlocks, stripFencedCode } from "@/Lib/Report/MarkdownCode";
 
 export { MAX_FIGURES_PER_REPORT };
 
@@ -25,11 +27,15 @@ export interface ReportFigure {
   caption: string | null;
   /** First keyword of the diagram, such as "flowchart". */
   keyword: string;
+  /** Character offset where the Mermaid fence starts in the source text. */
+  start: number;
+  /** Character offset right after the fence, or right after its caption line when present. */
+  end: number;
 }
 
 const FENCE = /```mermaid[^\n]*\n([\s\S]*?)\n```[ \t]*(?:\n|$)/gu;
 const CAPTION = /^[*_]*(?:图|Figure|Fig\.)(?:\s*(?:\d+|[Nn#])(?=[*_]*[.．:：\s]|$)|\s*(?=[*_]*[.．:：]))/u;
-const SHORT_TAG = /\[E\d+\]/u;
+const SHORT_TAG = /[［\[]E\d+[］\]]/u;
 /**
  * A node id that is a short tag: "E1" standing outside any quoted label, at a line start or after an
  * edge ("A --> E1", "E1 & E2"), followed by a node shape, an edge, "&" or the line end.
@@ -38,13 +44,20 @@ const NODE_ID_SHAPED_LIKE_TAG = /(?:^\s*|[>|&-]\s*)E\d+\s*(?=[[({>]|--|==|-\.|&|
 
 export function extractFigures(text: string): ReportFigure[] {
   const figures: ReportFigure[] = [];
-  for (const match of text.matchAll(FENCE)) {
-    const code = match[1] ?? "";
-    const after = text.slice(match.index + match[0].length).replace(/^\s*\n/u, "");
-    const nextLine = after.split("\n")[0]?.trim() ?? "";
-    const caption = CAPTION.test(nextLine) ? nextLine : null;
-    const keyword = code.trim().split(/\s+/u)[0] ?? "";
-    figures.push({ code, caption, keyword });
+  for (const block of fencedCodeBlocks(text)) {
+    const lang = block.info.split(/\s+/u)[0]?.toLowerCase() ?? "";
+    if (lang !== "mermaid") continue;
+    const afterFence = text.slice(block.end);
+    const leadingBlanks = /^\s*\n/u.exec(afterFence)?.[0] ?? "";
+    const lineStart = block.end + leadingBlanks.length;
+    const newline = text.indexOf("\n", lineStart);
+    const rawLine = text.slice(lineStart, newline < 0 ? text.length : newline);
+    const trimmedLine = rawLine.trim();
+    const hasCaption = CAPTION.test(trimmedLine);
+    const caption = hasCaption ? trimmedLine : null;
+    const end = hasCaption ? (newline < 0 ? text.length : newline + 1) : block.end;
+    const keyword = block.code.trim().split(/\s+/u)[0] ?? "";
+    figures.push({ code: block.code, caption, keyword, start: block.start, end });
   }
   return figures;
 }
@@ -152,13 +165,17 @@ export function figureRuleIssue(figures: ReportFigure[], maxFigures = MAX_FIGURE
     // A short tag in the code would be read as a citation, and so would a node whose id is one ("E1" or
     // E1["…"]). Words in a label stay legal: "E3 ligase" is the field's own term (12-05: a revision
     // looped between this rule and the label length limit until the run failed).
-    if (SHORT_TAG.test(figure.code) || NODE_ID_SHAPED_LIKE_TAG.test(figure.code)) {
+    if (
+      SHORT_TAG.test(figure.code) ||
+      canonicalCitationRegex().test(figure.code) ||
+      NODE_ID_SHAPED_LIKE_TAG.test(figure.code)
+    ) {
       return "a citation tag, or a node id shaped like one (E1, E2…), appears inside the diagram code. Cite in the caption and name nodes otherwise";
     }
     if (figure.caption == null) {
       return "the figure has no caption paragraph right after its code block (start it with 图 N. or Figure N.)";
     }
-    if (!SHORT_TAG.test(figure.caption)) {
+    if (!hasCitationTag(figure.caption)) {
       return "the figure caption carries no [E#] citation. Every fact the figure shows needs its source in the caption";
     }
     const nodes = nodeCount(figure.code, figure.keyword);
@@ -295,19 +312,8 @@ export function formatFigureSources(sections: Array<{ title: string; text: strin
   return lines.join("\n");
 }
 
-/**
- * Strips fenced code blocks (```...```) from markdown text to avoid false positives in table detection.
- */
-function stripCodeFences(text: string): string {
-  return text.replace(/```[\s\S]*?```/gu, "");
-}
-
-/**
- * Checks if markdown text contains at least one standard GitHub Flavored Markdown table
- * (header row, separator row |---|:---:|, and at least one data row).
- */
 export function hasMarkdownTable(text: string): boolean {
-  const clean = stripCodeFences(text);
+  const clean = stripFencedCode(text);
   const tableRegex = /^[ \t]*\|[^\n]+\|\s*\n[ \t]*\|[\s:|-]+\|\s*\n(?:[ \t]*\|[^\n]+\|\s*(?:\n|$))+/mu;
   return tableRegex.test(clean);
 }
@@ -318,7 +324,7 @@ export function hasMarkdownTable(text: string): boolean {
  * relatively (e.g. "下表" or "the table below") or by the dimensions compared.
  */
 export function inlineTableNumberIssue(text: string): string | null {
-  const clean = stripCodeFences(text);
+  const clean = stripFencedCode(text);
   const lines = clean.split("\n");
   const captionOrTableRegex =
     /^\s*(?:[*_]{2})?(?:表|Table)\s*(?:(?:\d+|[Nn#])(?=[*_]*[.．:：\s]|$)|(?=[*_]*[.．:：]))/iu;
@@ -380,7 +386,7 @@ const GFM_TABLE_SEP = /^[ \t]*\|[\s:|-]+\|[ \t]*$/u;
  * so renumberTableCaptions numbers every table consistently at final assembly.
  */
 export function missingTableCaptionIssue(text: string): string | null {
-  const lines = stripCodeFences(text).split("\n");
+  const lines = stripFencedCode(text).split("\n");
   for (let i = 0; i + 2 < lines.length; i++) {
     const header = lines[i] ?? "";
     const sep = lines[i + 1] ?? "";

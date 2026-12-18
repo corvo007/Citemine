@@ -2,7 +2,12 @@
 
 import type { DrEvidenceItem, PersistedOutlineSection } from "@/Types/DeepResearch";
 import { DATABASE_SOURCES } from "@/Types/Database";
-import { canonicalCitationRegex, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
+import {
+  CANONICAL_CITATION_ID_SOURCE,
+  canonicalCitationRegex,
+  extractCanonicalCitationIds,
+} from "@/Lib/Report/CitationRepair";
+import { stripCode, stripFencedCode } from "@/Lib/Report/MarkdownCode";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { type SourceActivityEntry } from "@/Services/Query/DeepResearch/SourceActivity";
@@ -26,6 +31,23 @@ function citedEvidenceKinds(text: string, evidenceRegistry: Map<string, DrEviden
   return kinds;
 }
 
+const CITATION_OR_TRIAL_LABEL = new RegExp(`^(?:E\\d+|\\d+|${CANONICAL_CITATION_ID_SOURCE}|NCT\\d{8})$`, "u");
+/** Radionuclide / isotope descriptors such as 177Lu, 18F, 99mTc, 13C6,15N2, U-13C, 2H3. */
+const ISOTOPE_OR_NUCLIDE_LABEL =
+  /^(?:[A-Za-z0-9,'-]+-)?(?:\d{1,3}m?[A-Z][a-z]?\d*(?:[,\s;-]+(?:\d{1,3}m?[A-Z][a-z]?\d*))*)$/u;
+/** Charged ion concentration / species notation such as Ca2+, Mg2+, Cl-, H+. */
+const ION_OR_CHARGE_LABEL = /^[A-Za-z][A-Za-z0-9()]*\d*[+-]$/u;
+
+function matchesSectionTitle(normalizedTitle: string, normalizedLabel: string): boolean {
+  if (normalizedTitle === normalizedLabel) return true;
+  if (normalizedTitle.split(":").some((part) => part.trim() === normalizedLabel)) return true;
+  return (
+    normalizedTitle.startsWith(normalizedLabel) &&
+    normalizedLabel.length >= 6 &&
+    normalizedLabel.length / normalizedTitle.length >= 0.6
+  );
+}
+
 export function findBracketedSectionCrossReferences(
   sections: WrittenSection[],
   allSectionTitles?: readonly string[],
@@ -34,23 +56,31 @@ export function findBracketedSectionCrossReferences(
   const issues: string[] = [];
 
   for (const section of sections) {
-    // Strip fenced code blocks (e.g. Mermaid node labels like `D[外排与再合成]`) and inline code before scanning prose.
-    const proseOnly = section.text.replace(/```[\s\S]*?```/gu, "").replace(/`[^`\r\n]+`/gu, "");
-    for (const match of proseOnly.matchAll(/\[([^\]\r\n]{3,120})\]/gu)) {
+    // Strip fenced code blocks (including ~~~ and Mermaid node labels) and inline code before scanning prose.
+    const proseOnly = stripCode(section.text);
+    for (const match of proseOnly.matchAll(/[［\[]([^\]］\r\n]{3,120})[］\]]/gu)) {
+      const matchStart = match.index ?? 0;
+      const matchEnd = matchStart + match[0].length;
+      const before = matchStart > 0 ? (proseOnly[matchStart - 1] ?? "") : "";
+      const after = matchEnd < proseOnly.length ? (proseOnly[matchEnd] ?? "") : "";
+      // Skip Markdown links (`[Introduction](#intro)`, `[Title][ref]`), IUPAC fused-ring locants
+      // (`pyrrolo[2,3-d]pyrimidine`), radiopharmaceutical prefixes (`[177Lu]Lu-PSMA-617`, `[18F]FDG`),
+      // and ion / complex suffixes (`[Ca2+]i`, `[Ru(bpy)3]2+`).
+      if (after === "(" || after === "[" || /[A-Za-z0-9]/u.test(before) || /[A-Za-z0-9+-]/u.test(after)) {
+        continue;
+      }
       const rawLabel = match[1]?.trim();
       if (rawLabel == null || rawLabel.length === 0) continue;
       if (
-        /^(?:E\d+|\d+|(?:ctx|meta|fda|db)-[A-Za-z0-9-]+|nct-NCT\d{8})$/u.test(rawLabel) ||
-        /^NCT\d{8}$/u.test(rawLabel)
+        CITATION_OR_TRIAL_LABEL.test(rawLabel) ||
+        ISOTOPE_OR_NUCLIDE_LABEL.test(rawLabel) ||
+        ION_OR_CHARGE_LABEL.test(rawLabel)
       ) {
         continue;
       }
       const normalizedLabel = normalizedSectionTitle(rawLabel);
       if (normalizedLabel.length < 5) continue;
-      const pointsAtSection = normalizedTitles.some(
-        (title) =>
-          title === normalizedLabel || title.startsWith(`${normalizedLabel}:`) || title.includes(normalizedLabel),
-      );
+      const pointsAtSection = normalizedTitles.some((title) => matchesSectionTitle(title, normalizedLabel));
       if (pointsAtSection) issues.push(`${section.title}: [${rawLabel}]`);
     }
   }
@@ -99,7 +129,8 @@ export function runHardChecks(
   }
 
   // Check 2: Hallucination detection — canonical citation not in evidenceRegistry
-  const allCanonicalIds = extractCanonicalCitationIds(allText);
+  const proseText = stripFencedCode(allText);
+  const allCanonicalIds = extractCanonicalCitationIds(proseText);
   const unmatchedCitations = allCanonicalIds.filter((id) => !evidenceRegistry.has(id));
   if (unmatchedCitations.length > 0) {
     const unique = [...new Set(unmatchedCitations)];
@@ -110,7 +141,7 @@ export function runHardChecks(
   // Check 3: an explicitly named domain source is a binary coverage obligation. A paper that
   // analyzes registry or FAERS data does not replace the current frozen authoritative snapshot.
   const requested = detectRequestedDomainEvidence(question);
-  const citedKinds = citedEvidenceKinds(allText, evidenceRegistry);
+  const citedKinds = citedEvidenceKinds(proseText, evidenceRegistry);
   const requestedSources: Array<{
     requested: boolean;
     kind: DrEvidenceItem["kind"];
@@ -152,7 +183,7 @@ export function runHardChecks(
   const queriedSources = new Set(
     sourceActivity.filter((entry) => entry.searches + entry.reads > 0).map((entry) => entry.source),
   );
-  for (const canonicalId of extractCanonicalCitationIds(allText)) {
+  for (const canonicalId of allCanonicalIds) {
     const evidence = evidenceRegistry.get(canonicalId);
     if (evidence?.kind === "database_record") queriedSources.add(evidence.snapshot.source);
   }
