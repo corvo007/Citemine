@@ -1,7 +1,12 @@
 import { parseHTML } from "linkedom";
 import type { ContentRegion, SourceLink } from "@/Types/Retrieval";
 import { isPublisherNavigationLabel } from "@/Lib/Evidence/ChunkFilter";
-import { readableInlineText } from "@/Lib/Html/HtmlParser";
+import {
+  escapeNonMarkup,
+  findInlineMarkupSpans,
+  readableInlineText,
+  STRICT_HTML_ENTITY_RE,
+} from "@/Lib/Html/HtmlParser";
 
 /** Escaped SVG is text to HTML parsers; isolate complete graphics before decoding them. */
 function cleanEscapedSvg(text: string): string {
@@ -92,23 +97,7 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
     /((?:https?|ftp):\/\/|www\.)\s+(?=[\p{L}\p{N}\u200b\u00ad-]+[./:])/giu,
     "$1",
   );
-  if (/<(?:a|img)\b[^>]*>/i.test(text)) {
-    const { document } = parseHTML(`<div id="evidence-cleaning-root">${text}</div>`);
-    const root = document.getElementById("evidence-cleaning-root");
-    if (root != null) {
-      for (const img of root.querySelectorAll("img[src]")) {
-        img.replaceWith(
-          document.createTextNode(retain(img.getAttribute("src") ?? "", img.getAttribute("alt") ?? "", "image")),
-        );
-      }
-      for (const anchor of root.querySelectorAll("a[href]")) {
-        anchor.replaceWith(
-          document.createTextNode(retain(anchor.getAttribute("href") ?? "", readableInlineText(anchor))),
-        );
-      }
-      text = root.innerHTML;
-    }
-  }
+  text = replaceInlineAnchorsAndImages(text, retain);
   // Markdown links/images, including escaped labels and one level of nested URL parentheses.
   const inlineLink = /(?<!\\)(!?)\[((?:\\.|[^\[\]\\]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\\]|\([^()]*\))*)\s*\)/g;
   let previous: string;
@@ -143,6 +132,53 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
   return { text: text === input ? input : text.replace(/[\t ]{2,}/g, " ").trim(), links };
 }
 
+/** Replace recognized HTML `<a>` and `<img>` spans in place without re-serializing surrounding text. */
+function replaceInlineAnchorsAndImages(
+  text: string,
+  retain: (url: string, label: string, kind?: SourceLink["kind"]) => string,
+): string {
+  const spans = findInlineMarkupSpans(text);
+  if (spans.length === 0) return text;
+  let out = "";
+  let cursor = 0;
+  for (let i = 0; i < spans.length; i++) {
+    const span = spans[i];
+    if (span == null || span.start < cursor) continue;
+    if (span.name === "img" && !span.closing) {
+      const { document } = parseHTML(text.slice(span.start, span.end));
+      const img = document.querySelector("img[src]");
+      if (img != null) {
+        out +=
+          text.slice(cursor, span.start) +
+          retain(img.getAttribute("src") ?? "", img.getAttribute("alt") ?? "", "image");
+        cursor = span.end;
+      }
+      continue;
+    }
+    if (span.name === "a" && !span.closing && span.pairIndex != null) {
+      const closeSpan = spans[span.pairIndex];
+      if (closeSpan == null) continue;
+      const fragment = text.slice(span.start, closeSpan.end);
+      const innerSpans = spans
+        .slice(i, span.pairIndex + 1)
+        .map((s) => ({ ...s, start: s.start - span.start, end: s.end - span.start }));
+      const { document } = parseHTML(escapeNonMarkup(fragment, innerSpans));
+      const anchor = document.querySelector("a[href]");
+      if (anchor != null) {
+        for (const img of anchor.querySelectorAll("img[src]")) {
+          img.replaceWith(
+            document.createTextNode(retain(img.getAttribute("src") ?? "", img.getAttribute("alt") ?? "", "image")),
+          );
+        }
+        out += text.slice(cursor, span.start) + retain(anchor.getAttribute("href") ?? "", readableInlineText(anchor));
+        cursor = closeSpan.end;
+        i = span.pairIndex;
+      }
+    }
+  }
+  return cursor === 0 ? text : out + text.slice(cursor);
+}
+
 /** Abstracts are plain metadata, including those supplied as HTML or JATS fragments. */
 export function cleanAbstractText(input: string | null | undefined): string | null {
   if (input == null) return null;
@@ -150,8 +186,9 @@ export function cleanAbstractText(input: string | null | undefined): string | nu
   let previous: string;
   do {
     previous = text;
-    if (!/<\/?[a-z][\w:-]*(?:\s[^<>]*)?>|&(?:#\d+|#x[\da-f]+|\w+);/i.test(text)) break;
-    const { document } = parseHTML(`<div id="abstract-cleaning-root">${text}</div>`);
+    const spans = findInlineMarkupSpans(text);
+    if (spans.length === 0 && !STRICT_HTML_ENTITY_RE.test(text)) break;
+    const { document } = parseHTML(`<div id="abstract-cleaning-root">${escapeNonMarkup(text, spans)}</div>`);
     const root = document.getElementById("abstract-cleaning-root");
     if (root != null) {
       for (const node of root.querySelectorAll("script, style")) node.remove();
