@@ -29,6 +29,7 @@ export const feedbackBodySchema = z
     tags: z.array(feedbackTagSchema).max(10).default([]),
     comment: z.string().trim().max(4000).optional(),
   })
+  .strict()
   .refine(
     (body) =>
       body.tags.every(

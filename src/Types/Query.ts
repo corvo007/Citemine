@@ -44,6 +44,7 @@ export const queryListParamsSchema = z
     limit: z.coerce.number().int().positive().max(200).default(50),
     offset: z.coerce.number().int().nonnegative().default(0),
   })
+  .strict()
   .refine((value) => (value.beforeId == null) === (value.beforeCreatedAt == null), {
     message: "beforeId and beforeCreatedAt must be provided together",
   })

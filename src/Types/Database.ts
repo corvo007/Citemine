@@ -134,66 +134,72 @@ export const DATABASE_SOURCES: Record<DatabaseSource, DatabaseSourceInfo> = {
     ...plain,
   },
 };
-export const databaseSearchSchema = z.object({
-  source: databaseSourceSchema.describe(
-    "One database per call. Choose it from the research question; use separate calls for complementary sources and synthesize their records. See the database guide for capabilities and suggested order.",
-  ),
-  query: z
-    .string()
-    .trim()
-    .min(1)
-    .max(1000)
-    .describe(
-      "Source-specific text, identifier or URL; see the database guide. Reactome requires a UniProt accession, ChEMBL activity a target CHEMBL ID, Open Targets disease an ENSG ID, and PMDA a drug/brand name (English Review Reports index) or official product landing URL.",
+export const databaseSearchSchema = z
+  .object({
+    source: databaseSourceSchema.describe(
+      "One database per call. Choose it from the research question; use separate calls for complementary sources and synthesize their records. See the database guide for capabilities and suggested order.",
     ),
-  resource: databaseResourceSchema
-    .optional()
-    .describe(
-      "Only ChEMBL (target/molecule/activity/assay/document) and Open Targets (target/disease). Omit for other sources.",
-    ),
-  taxonId: z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe(
-      "NCBI taxonomy ID; supported only by UniProt, ChEMBL and GEO. Confirm organism before combining records.",
-    ),
-  pageSize: z.number().int().min(1).max(50).default(10).describe("Results per page, 1–50 (default 10)"),
-  cursor: z
-    .string()
-    .min(1)
-    .max(5000)
-    .optional()
-    .describe("nextCursor from the previous page; keep query, source, resource, taxonId and pageSize unchanged"),
-});
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .describe(
+        "Source-specific text, identifier or URL; see the database guide. Reactome requires a UniProt accession, ChEMBL activity a target CHEMBL ID, Open Targets disease an ENSG ID, and PMDA a drug/brand name (English Review Reports index) or official product landing URL.",
+      ),
+    resource: databaseResourceSchema
+      .optional()
+      .describe(
+        "Only ChEMBL (target/molecule/activity/assay/document) and Open Targets (target/disease). Omit for other sources.",
+      ),
+    taxonId: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe(
+        "NCBI taxonomy ID; supported only by UniProt, ChEMBL and GEO. Confirm organism before combining records.",
+      ),
+    pageSize: z.number().int().min(1).max(50).default(10).describe("Results per page, 1–50 (default 10)"),
+    cursor: z
+      .string()
+      .min(1)
+      .max(5000)
+      .optional()
+      .describe("nextCursor from the previous page; keep query, source, resource, taxonId and pageSize unchanged"),
+  })
+  .strict();
 export type DatabaseSearch = z.infer<typeof databaseSearchSchema>;
-export const databaseReadSchema = z.object({
-  source: databaseSourceSchema.describe("The source that returned the selected search hit."),
-  id: z
-    .string()
-    .trim()
-    .min(1)
-    .max(2000)
-    .describe(
-      "Exact ID returned by that source. Preserve typed prefixes; do not reuse another database's ID without resolving the mapping.",
-    ),
-  dataCursor: z
-    .string()
-    .min(1)
-    .max(5000)
-    .optional()
-    .describe("Open Targets evidence page from nextDataCursor. Omit text cursor when advancing to another data page."),
-  section: z
-    .string()
-    .min(1)
-    .max(100)
-    .optional()
-    .describe(
-      "Omit for the core sections plus an index of every section (sources without core sections return all); all for every section; raw for the upstream response; index for section IDs and sizes; or an exact section ID from the index",
-    ),
-  ...evidenceReadShape,
-});
+export const databaseReadSchema = z
+  .object({
+    source: databaseSourceSchema.describe("The source that returned the selected search hit."),
+    id: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe(
+        "Exact ID returned by that source. Preserve typed prefixes; do not reuse another database's ID without resolving the mapping.",
+      ),
+    dataCursor: z
+      .string()
+      .min(1)
+      .max(5000)
+      .optional()
+      .describe(
+        "Open Targets evidence page from nextDataCursor. Omit text cursor when advancing to another data page.",
+      ),
+    section: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe(
+        "Omit for the core sections plus an index of every section (sources without core sections return all); all for every section; raw for the upstream response; index for section IDs and sizes; or an exact section ID from the index",
+      ),
+    ...evidenceReadShape,
+  })
+  .strict();
 export type DatabaseRead = z.infer<typeof databaseReadSchema>;
 export const databaseHitSchema = z.object({
   id: z.string(),

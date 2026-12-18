@@ -53,4 +53,4 @@ export const localModelsStatusSchema = z.object({
 export type LocalModelsStatus = z.infer<typeof localModelsStatusSchema>;
 
 /** POST /api/local-models: start the download, or retry it after a failure. */
-export const localModelsActionSchema = z.object({ action: z.literal("download") });
+export const localModelsActionSchema = z.object({ action: z.literal("download") }).strict();

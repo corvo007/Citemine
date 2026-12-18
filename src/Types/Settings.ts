@@ -410,30 +410,34 @@ export type RuntimeSettings = StoredSettings & { llm: LlmRoles };
  * user wants to restore. Stored at ${DATA_DIR}/presets/<name>.json.
  */
 export const presetActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("list") }),
-  z.object({ action: z.literal("get"), name: presetNameSchema }),
-  z.object({
-    action: z.literal("apply"),
-    name: z.string().min(1),
-    data: storedSettingsSchema,
-    keepCredentials: z.boolean().default(false),
-  }),
-  z.object({ action: z.literal("save"), name: presetNameSchema, data: storedSettingsSchema }),
-  z.object({ action: z.literal("delete"), name: presetNameSchema }),
+  z.object({ action: z.literal("list") }).strict(),
+  z.object({ action: z.literal("get"), name: presetNameSchema }).strict(),
+  z
+    .object({
+      action: z.literal("apply"),
+      name: z.string().min(1),
+      data: storedSettingsSchema,
+      keepCredentials: z.boolean().default(false),
+    })
+    .strict(),
+  z.object({ action: z.literal("save"), name: presetNameSchema, data: storedSettingsSchema }).strict(),
+  z.object({ action: z.literal("delete"), name: presetNameSchema }).strict(),
 ]);
 export type PresetAction = z.infer<typeof presetActionSchema>;
 
 export const healthcheckTargetSchema = z.enum(["all", "llm", "embedding", "reranker", "search", "network"]);
 
-export const settingsHealthcheckBodySchema = z.object({
-  targets: z.array(healthcheckTargetSchema).min(1).default(["all"]),
-  /** Optional unsaved candidate proxy when `targets` includes `"network"` (never persisted). */
-  proxy: networkProxySchema.optional(),
-  /** Optional unsaved embedding config when `targets` includes `"embedding"` (runs minimal live embed check). */
-  embedding: embeddingConfigSchema.pick({ provider: true, baseUrl: true, apiKey: true, model: true }).optional(),
-  /** Optional unsaved reranker config when `targets` includes `"reranker"` (runs minimal live rerank check). */
-  reranker: rerankerConfigSchema.pick({ provider: true, baseUrl: true, apiKey: true, model: true }).optional(),
-});
+export const settingsHealthcheckBodySchema = z
+  .object({
+    targets: z.array(healthcheckTargetSchema).min(1).default(["all"]),
+    /** Optional unsaved candidate proxy when `targets` includes `"network"` (never persisted). */
+    proxy: networkProxySchema.optional(),
+    /** Optional unsaved embedding config when `targets` includes `"embedding"` (runs minimal live embed check). */
+    embedding: embeddingConfigSchema.pick({ provider: true, baseUrl: true, apiKey: true, model: true }).optional(),
+    /** Optional unsaved reranker config when `targets` includes `"reranker"` (runs minimal live rerank check). */
+    reranker: rerankerConfigSchema.pick({ provider: true, baseUrl: true, apiKey: true, model: true }).optional(),
+  })
+  .strict();
 export type SettingsHealthcheckBody = z.infer<typeof settingsHealthcheckBodySchema>;
 
 /** Read-only diagnostics use connection fields, independently of unfinished model rows or display names. */
@@ -442,11 +446,13 @@ export const llmConnectionSchema = llmProviderConfigSchema.pick({ type: true, ap
 });
 export type LlmConnection = z.infer<typeof llmConnectionSchema>;
 
-export const modelDiscoveryBodySchema = z.object({ provider: llmConnectionSchema });
+export const modelDiscoveryBodySchema = z.object({ provider: llmConnectionSchema }).strict();
 export type ModelDiscoveryBody = z.infer<typeof modelDiscoveryBodySchema>;
 
-export const modelTestBodySchema = z.object({
-  provider: llmConnectionSchema,
-  model: llmModelEntrySchema.omit({ id: true, name: true }),
-});
+export const modelTestBodySchema = z
+  .object({
+    provider: llmConnectionSchema,
+    model: llmModelEntrySchema.omit({ id: true, name: true }),
+  })
+  .strict();
 export type ModelTestBody = z.infer<typeof modelTestBodySchema>;

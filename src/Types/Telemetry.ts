@@ -66,9 +66,9 @@ export type ClientEvent = z.infer<typeof clientEventSchema>;
 
 /** POST /api/telemetry */
 export const telemetryActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("set"), enabled: z.boolean() }),
+  z.object({ action: z.literal("set"), enabled: z.boolean() }).strict(),
   /** Page events, batched by the page. */
-  z.object({ action: z.literal("track"), events: z.array(clientEventSchema).min(1).max(100) }),
+  z.object({ action: z.literal("track"), events: z.array(clientEventSchema).min(1).max(100) }).strict(),
 ]);
 export type TelemetryAction = z.infer<typeof telemetryActionSchema>;
 

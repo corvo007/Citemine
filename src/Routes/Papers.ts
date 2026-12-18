@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
 import { isLocalPdfLocation, isPdfFileName } from "@/Lib/Acquisition/StoredPdfUrl";
 import { describeRoute } from "hono-openapi";
-import { z } from "zod";
 import { zValidator } from "@/Lib/Server/Validator";
 import {
   listLibraryPapersPage,
@@ -22,9 +21,9 @@ import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { getPaperReferences, getPaperCitations, noLookupIdentifier } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
-import { libraryTargetSchema, removePaperBodySchema, PAPER_LIST_MAX_LIMIT } from "@/Types/Library";
+import { removePaperBodySchema, PAPER_LIST_MAX_LIMIT } from "@/Types/Library";
 import { getLibrary } from "@/Services/Library/Libraries";
-import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
+import { mcpAddToLibrarySchema, mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
@@ -447,13 +446,7 @@ papersRoute.post(
       404: { description: "Paper not found" },
     },
   }),
-  zValidator(
-    "json",
-    z.object({
-      paperId: z.string().min(1),
-      libraryId: libraryTargetSchema,
-    }),
-  ),
+  zValidator("json", mcpAddToLibrarySchema),
   (c) => {
     const body = c.req.valid("json");
     const libraryId = getLibrary(body.libraryId).id;

@@ -85,10 +85,12 @@ export const mcpCreateLibrarySchema = z.object({
   description: z.string().optional(),
 });
 
-export const mcpAddToLibrarySchema = z.object({
-  paperId: z.string().min(1),
-  libraryId: libraryTargetSchema,
-});
+export const mcpAddToLibrarySchema = z
+  .object({
+    paperId: z.string().min(1),
+    libraryId: libraryTargetSchema,
+  })
+  .strict();
 
 export const mcpRemovePaperSchema = z.object({
   paperId: z.string().min(1),

@@ -207,6 +207,7 @@ export const searchTrialsBodySchema = z
     pageSize: z.number().int().positive().max(50).optional(),
     cursor: z.string().min(1).optional(),
   })
+  .strict()
   .refine((b) => [b.condition, b.intervention, b.term].some((v) => v != null && v.length > 0), {
     message: "At least one of condition, intervention, or term is required",
   });
@@ -219,19 +220,21 @@ export const trialSearchPageSchema = z.object({
 });
 export type TrialSearchPage = z.infer<typeof trialSearchPageSchema>;
 
-export const getTrialBodySchema = z.object({
-  nctId: z
-    .string()
-    .regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567")
-    .describe("ClinicalTrials.gov ID, e.g. NCT01234567"),
-  section: z
-    .enum(["summary", "all", "protocol", "eligibility", "results", "adverse_events", "publications", "raw"])
-    .optional()
-    .describe(
-      "summary (default): one bounded overview — design, eligibility, declared outcomes, posted outcome results and serious adverse events. The others are complete and paged: all (every parsed field), protocol, eligibility, results (every posted outcome measure as text — per-group values with their dispersion, participants analysed and statistical analyses — then baseline characteristics and adverse events), adverse_events (every serious and other event per group), publications (references linked from the record), raw (the whole registry record)",
-    ),
-  ...evidenceReadShape,
-});
+export const getTrialBodySchema = z
+  .object({
+    nctId: z
+      .string()
+      .regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567")
+      .describe("ClinicalTrials.gov ID, e.g. NCT01234567"),
+    section: z
+      .enum(["summary", "all", "protocol", "eligibility", "results", "adverse_events", "publications", "raw"])
+      .optional()
+      .describe(
+        "summary (default): one bounded overview — design, eligibility, declared outcomes, posted outcome results and serious adverse events. The others are complete and paged: all (every parsed field), protocol, eligibility, results (every posted outcome measure as text — per-group values with their dispersion, participants analysed and statistical analyses — then baseline characteristics and adverse events), adverse_events (every serious and other event per group), publications (references linked from the record), raw (the whole registry record)",
+      ),
+    ...evidenceReadShape,
+  })
+  .strict();
 export type GetTrialBody = z.infer<typeof getTrialBodySchema>;
 
 // ── RxNorm drug identity ───────────────────────────────────
@@ -398,6 +401,7 @@ export const getDrugLabelBodySchema = z
       .describe("With drugName: candidates per list, 1–100 (default 20)"),
     ...evidenceReadShape,
   })
+  .strict()
   .refine((body) => body.drugName != null || body.setId != null, {
     message: "Provide setId (to read one label) or drugName (to list candidates)",
   });

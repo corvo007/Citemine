@@ -46,7 +46,7 @@ export const startupErrorSchema = z.object({
 });
 export type StartupFailure = z.infer<typeof startupErrorSchema>;
 
-export const daemonExitActionSchema = z.object({ action: z.literal("dismiss") });
+export const daemonExitActionSchema = z.object({ action: z.literal("dismiss") }).strict();
 
 export const daemonLogSourceSchema = z.enum(["app", "stderr", "exit"]);
 export type DaemonLogSource = z.infer<typeof daemonLogSourceSchema>;
@@ -106,12 +106,14 @@ export const daemonAboutSchema = z.object({
 });
 export type DaemonAbout = z.infer<typeof daemonAboutSchema>;
 
-export const daemonLogsQuerySchema = z.object({
-  source: daemonLogSourceSchema.default("app"),
-  level: daemonLogLevelFilterSchema.default("all"),
-  limit: z.coerce.number().int().min(1).max(500).default(200),
-  export: z.enum(["true", "false"]).optional(),
-});
+export const daemonLogsQuerySchema = z
+  .object({
+    source: daemonLogSourceSchema.default("app"),
+    level: daemonLogLevelFilterSchema.default("all"),
+    limit: z.coerce.number().int().min(1).max(500).default(200),
+    export: z.enum(["true", "false"]).optional(),
+  })
+  .strict();
 export type DaemonLogsQuery = z.infer<typeof daemonLogsQuerySchema>;
 
 export const daemonLogsResponseSchema = z.object({
@@ -143,15 +145,19 @@ export const daemonDataDirStateSchema = z.object({
 });
 export type DaemonDataDirState = z.infer<typeof daemonDataDirStateSchema>;
 
-export const daemonDataDirUpdateSchema = z.object({
-  /** Absolute path to use after restart, or null to reset to the default directory. */
-  dataDir: z.string().trim().min(1).nullable(),
-});
+export const daemonDataDirUpdateSchema = z
+  .object({
+    /** Absolute path to use after restart, or null to reset to the default directory. */
+    dataDir: z.string().trim().min(1).nullable(),
+  })
+  .strict();
 export type DaemonDataDirUpdate = z.infer<typeof daemonDataDirUpdateSchema>;
 
-export const daemonUpdateCheckQuerySchema = z.object({
-  force: z.enum(["true", "false"]).optional(),
-});
+export const daemonUpdateCheckQuerySchema = z
+  .object({
+    force: z.enum(["true", "false"]).optional(),
+  })
+  .strict();
 export type DaemonUpdateCheckQuery = z.infer<typeof daemonUpdateCheckQuerySchema>;
 
 export const daemonUpdateDeploymentKindSchema = z.enum(["docker", "desktop_or_sea", "dev"]);

@@ -50,18 +50,22 @@ export const mcpClientsResponseSchema = z.object({
 export type McpClientsResponse = z.infer<typeof mcpClientsResponseSchema>;
 
 export const mcpClientsActionSchema = z.discriminatedUnion("action", [
-  z.object({
-    action: z.literal("install"),
-    clientIds: z.array(mcpClientIdSchema).min(1),
-    /** Overwrite conflicting custom `citemine` entries when explicitly confirmed by the user. */
-    force: z.boolean().default(false),
-  }),
-  z.object({
-    action: z.literal("uninstall"),
-    clientIds: z.array(mcpClientIdSchema).min(1),
-    /** Remove conflicting custom `citemine` entries when explicitly confirmed by the user. */
-    force: z.boolean().default(false),
-  }),
+  z
+    .object({
+      action: z.literal("install"),
+      clientIds: z.array(mcpClientIdSchema).min(1),
+      /** Overwrite conflicting custom `citemine` entries when explicitly confirmed by the user. */
+      force: z.boolean().default(false),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("uninstall"),
+      clientIds: z.array(mcpClientIdSchema).min(1),
+      /** Remove conflicting custom `citemine` entries when explicitly confirmed by the user. */
+      force: z.boolean().default(false),
+    })
+    .strict(),
 ]);
 export type McpClientsAction = z.infer<typeof mcpClientsActionSchema>;
 

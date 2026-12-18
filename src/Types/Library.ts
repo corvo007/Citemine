@@ -50,14 +50,16 @@ export const libraryTargetSchema = z
 // --- Library API action (POST /api/libraries body) ---
 
 export const libraryActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("list") }),
-  z.object({
-    action: z.literal("create"),
-    displayName: libraryNameSchema,
-    description: z.string().optional(),
-  }),
-  z.object({ action: z.literal("delete"), id: z.string() }),
-  z.object({ action: z.literal("rename"), id: z.string(), displayName: libraryNameSchema }),
+  z.object({ action: z.literal("list") }).strict(),
+  z
+    .object({
+      action: z.literal("create"),
+      displayName: libraryNameSchema,
+      description: z.string().optional(),
+    })
+    .strict(),
+  z.object({ action: z.literal("delete"), id: z.string() }).strict(),
+  z.object({ action: z.literal("rename"), id: z.string(), displayName: libraryNameSchema }).strict(),
 ]);
 export type LibraryAction = z.infer<typeof libraryActionSchema>;
 
@@ -90,10 +92,12 @@ export function assertSafeLibraryId(id: string): string {
 
 // --- Paper removal body (POST /api/papers/remove) ---
 
-export const removePaperBodySchema = z.object({
-  paperId: z.string().min(1),
-  libraryId: libraryTargetSchema,
-});
+export const removePaperBodySchema = z
+  .object({
+    paperId: z.string().min(1),
+    libraryId: libraryTargetSchema,
+  })
+  .strict();
 
 /** Papers cited by an answer or report, written as a reference manager's import file. */
 /**
@@ -102,10 +106,12 @@ export const removePaperBodySchema = z.object({
  */
 export const paperLookupUnavailableSchema = z.object({ lookup: z.literal("no_identifier") });
 
-export const citationExportBodySchema = z.object({
-  paperIds: z.array(z.string().min(1)).min(1).max(2000),
-  format: z.enum(["ris", "bibtex"]),
-});
+export const citationExportBodySchema = z
+  .object({
+    paperIds: z.array(z.string().min(1)).min(1).max(2000),
+    format: z.enum(["ris", "bibtex"]),
+  })
+  .strict();
 export type CitationExportBody = z.infer<typeof citationExportBodySchema>;
 
 export const citationExportResponseSchema = z.object({
