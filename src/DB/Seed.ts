@@ -7,9 +7,14 @@ import { createQueryHistoryFts } from "@/DB/QueryHistoryFts";
 import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/Vector/EmbeddingTableRouter";
-import { Index, type Table } from "@lancedb/lancedb";
+import type { Table } from "@lancedb/lancedb";
 import { z } from "zod";
-import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
+import {
+  acquireIndexBuildLock,
+  cleanupLanceDbForWorks,
+  ensureMissingTableIndexes,
+  releaseIndexBuildLock,
+} from "@/Services/Ingestion/EmbeddingWriter";
 import { lanceInFilter } from "@/Lib/Vector/LanceFilter";
 import { maintainWorksAtStartup, repairMissingVectors } from "@/Services/Ingestion/WorkMaintenance";
 import { bringSchemaUpToDate } from "@/DB/MigrationRunner";
@@ -71,6 +76,16 @@ function createTables(): void {
 
 // ─── FTS5 ───
 
+const triggerSqlRowSchema = z.object({ sql: z.string().nullable() }).optional();
+
+const RV_FTS_UPDATE_TRIGGER_SQL = `
+  CREATE TRIGGER IF NOT EXISTS rv_fts_update AFTER UPDATE OF content ON retrieval_views
+  WHEN old.content IS NOT new.content BEGIN
+    INSERT INTO retrieval_views_fts(retrieval_views_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
+    INSERT INTO retrieval_views_fts(rowid, content) VALUES (new.rowid, new.content);
+  END
+`;
+
 function createFts5(): void {
   sqlite.exec(`
     CREATE VIRTUAL TABLE IF NOT EXISTS retrieval_views_fts USING fts5(
@@ -87,12 +102,24 @@ function createFts5(): void {
       INSERT INTO retrieval_views_fts(retrieval_views_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
     END
   `);
-  sqlite.exec(`
-    CREATE TRIGGER IF NOT EXISTS rv_fts_update AFTER UPDATE ON retrieval_views BEGIN
-      INSERT INTO retrieval_views_fts(retrieval_views_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
-      INSERT INTO retrieval_views_fts(rowid, content) VALUES (new.rowid, new.content);
-    END
-  `);
+  const existingUpdateTrigger = triggerSqlRowSchema.parse(
+    sqlite.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'rv_fts_update'").get(),
+  );
+  if (existingUpdateTrigger == null) {
+    sqlite.exec(RV_FTS_UPDATE_TRIGGER_SQL);
+  } else {
+    const triggerSql = existingUpdateTrigger.sql ?? "";
+    const isScopedToContent =
+      /AFTER\s+UPDATE\s+OF\s+content\b/i.test(triggerSql) &&
+      /WHEN\s+old\.content\s+IS\s+NOT\s+new\.content\b/i.test(triggerSql);
+    if (!isScopedToContent) {
+      sqlite.transaction(() => {
+        sqlite.exec("DROP TRIGGER IF EXISTS rv_fts_update");
+        sqlite.exec(RV_FTS_UPDATE_TRIGGER_SQL);
+      })();
+      log.info({ module: "DB" }, "Replaced rv_fts_update trigger to fire only when retrieval_views.content changes");
+    }
+  }
 }
 
 // ─── Seeding ───
@@ -176,7 +203,13 @@ async function ensureCrossStoreConsistency(): Promise<void> {
     await sweepVectorsOfDeletedWorks(await lanceDb.openTable(activeTable));
     // A fresh handle: the sweep deletes through another one.
     const table = await lanceDb.openTable(activeTable);
-    await ensureIndexes(table, activeTable);
+    if (acquireIndexBuildLock()) {
+      try {
+        await ensureMissingTableIndexes(table, activeTable, "DB");
+      } finally {
+        releaseIndexBuildLock();
+      }
+    }
     await compactTable(table, activeTable);
     invalidateLanceTableCache(activeTable);
   }
@@ -184,42 +217,6 @@ async function ensureCrossStoreConsistency(): Promise<void> {
     await repairMissingVectors().catch((err) =>
       log.warn({ module: "DB" }, `Missing-vector consistency repair failed: ${(err as Error).message}`),
     );
-  }
-}
-
-/**
- * Build what the table lacks: the HNSW-SQ vector index and the BTree index on workId (ANN pre-filter
- * and vector deletion by work). Listing indices costs ~250 ms on a table with many delta index
- * segments, so it is listed once.
- */
-async function ensureIndexes(table: Table, tableName: string): Promise<void> {
-  const indices = await table.listIndices();
-  const hasVectorIndex = indices.some((idx) => idx.columns.includes("vector"));
-  const hasWorkIdIndex = indices.some((idx) => idx.columns.includes("workId"));
-  if (hasVectorIndex && hasWorkIdIndex) return;
-
-  const rowCount = await table.countRows();
-  if (rowCount < 256) return;
-
-  if (!hasVectorIndex) {
-    log.info({ module: "DB" }, `Building HNSW-SQ vector index on '${tableName}' (${rowCount} rows)...`);
-    try {
-      await table.createIndex("vector", {
-        config: Index.hnswSq({ distanceType: "cosine" }),
-      });
-      log.info({ module: "DB" }, `Vector index built successfully on '${tableName}'`);
-    } catch (err) {
-      log.warn({ module: "DB" }, `Vector index build failed: ${(err as Error).message}`);
-    }
-  }
-  if (!hasWorkIdIndex) {
-    log.info({ module: "DB" }, `Building BTree scalar index on workId for '${tableName}' (${rowCount} rows)...`);
-    try {
-      await table.createIndex("workId");
-      log.info({ module: "DB" }, `Scalar index on workId built successfully on '${tableName}'`);
-    } catch (err) {
-      log.warn({ module: "DB" }, `Scalar index build failed: ${(err as Error).message}`);
-    }
   }
 }
 

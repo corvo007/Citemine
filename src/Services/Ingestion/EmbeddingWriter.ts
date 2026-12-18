@@ -16,7 +16,7 @@ import { z } from "zod";
 const visualMetaSchema = z.object({ imagePath: z.string().optional() }).passthrough();
 import { getWriteTableName, getReadTableName } from "@/Lib/Vector/EmbeddingTableRouter";
 import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
-import { Index } from "@lancedb/lancedb";
+import { Index, type IndexConfig, type Table } from "@lancedb/lancedb";
 import { createEmbeddingIdentity } from "@/Lib/Models/EmbeddingIdentity";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import {
@@ -261,11 +261,15 @@ export async function batchEmbedChunk(
     lanceWriteLock.release();
   }
 
-  maybeRebuildIndex().catch((err) =>
-    log.warn({ module: "Embed" }, `Background index rebuild failed: ${(err as Error).message}`),
-  );
+  if (reindex == null) {
+    maybeRebuildIndex().catch((err) =>
+      log.warn({ module: "Embed" }, `Background index rebuild failed: ${(err as Error).message}`),
+    );
+  }
 }
 
+// Minimum rows before LanceDB builds an HNSW-SQ vector index (IVF training needs >= 256)
+const MIN_INDEX_ROWS = 256;
 // Trigger background HNSW rebuild when >20% of rows are unindexed (new writes since last build)
 const UNINDEXED_RATIO_THRESHOLD = 0.2;
 let _indexRebuildInProgress = false;
@@ -278,6 +282,56 @@ export function acquireIndexBuildLock(): boolean {
 
 export function releaseIndexBuildLock(): void {
   _indexRebuildInProgress = false;
+}
+
+/**
+ * Build whichever of the HNSW-SQ vector index and workId BTree scalar index the table lacks,
+ * once the table has at least MIN_INDEX_ROWS rows. Lists indices once (listing costs ~250 ms
+ * on a table with many delta segments) and returns whether any index was created along with
+ * the vector index that already existed before this call.
+ */
+export async function ensureMissingTableIndexes(
+  table: Table,
+  tableName: string,
+  moduleName: "DB" | "Embed",
+): Promise<{ builtAny: boolean; existingVectorIndex: IndexConfig | undefined }> {
+  const indices = await table.listIndices();
+  const existingVectorIndex = indices.find((idx) => idx.columns.includes("vector"));
+  const hasWorkIdIndex = indices.some((idx) => idx.columns.includes("workId"));
+  if (existingVectorIndex != null && hasWorkIdIndex) {
+    return { builtAny: false, existingVectorIndex };
+  }
+
+  const rowCount = await table.countRows();
+  if (rowCount < MIN_INDEX_ROWS) {
+    return { builtAny: false, existingVectorIndex };
+  }
+
+  let builtAny = false;
+  if (existingVectorIndex == null) {
+    log.info({ module: moduleName }, `Building HNSW-SQ vector index on '${tableName}' (${rowCount} rows)...`);
+    try {
+      await table.createIndex("vector", {
+        config: Index.hnswSq({ distanceType: "cosine" }),
+        replace: true,
+      });
+      builtAny = true;
+      log.info({ module: moduleName }, `Vector index built successfully on '${tableName}'`);
+    } catch (err) {
+      log.warn({ module: moduleName }, `Vector index build failed: ${(err as Error).message}`);
+    }
+  }
+  if (!hasWorkIdIndex) {
+    log.info({ module: moduleName }, `Building BTree scalar index on workId for '${tableName}' (${rowCount} rows)...`);
+    try {
+      await table.createIndex("workId", { replace: true });
+      builtAny = true;
+      log.info({ module: moduleName }, `Scalar index on workId built successfully on '${tableName}'`);
+    } catch (err) {
+      log.warn({ module: moduleName }, `Scalar index build failed: ${(err as Error).message}`);
+    }
+  }
+  return { builtAny, existingVectorIndex };
 }
 
 async function maybeRebuildIndex(): Promise<void> {
@@ -302,17 +356,18 @@ async function maybeRebuildIndex(): Promise<void> {
 
 async function doRebuildIndex(): Promise<void> {
   if (isReindexRequired()) return;
-  const lanceDb = await getLanceDb();
   const tableName = getWriteTableName();
+  if (tableName !== getReadTableName()) return;
+  const lanceDb = await getLanceDb();
   const tableNames = await lanceDb.tableNames();
   if (!tableNames.includes(tableName)) return;
 
   const table = await lanceDb.openTable(tableName);
-  const indices = await table.listIndices();
-  const vectorIndex = indices.find((idx) => idx.columns.includes("vector"));
-  if (vectorIndex == null) return;
+  const { builtAny, existingVectorIndex } = await ensureMissingTableIndexes(table, tableName, "Embed");
+  if (builtAny) invalidateLanceTableCache(tableName);
+  if (existingVectorIndex == null) return;
 
-  const stats = await table.indexStats(vectorIndex.name);
+  const stats = await table.indexStats(existingVectorIndex.name);
   if (stats == null) return;
   const total = stats.numIndexedRows + stats.numUnindexedRows;
   if (total === 0 || stats.numUnindexedRows / total < UNINDEXED_RATIO_THRESHOLD) return;
