@@ -136,7 +136,10 @@ export function startBackgroundTask(
           try {
             onSettled(outcome, durationMs);
           } catch (err) {
-            log.warn({ module: "TaskRegistry", taskId: queryId, err }, "Task outcome reporting failed");
+            log.warn(
+              { module: "TaskRegistry", taskId: queryId, err, error: errorText(err) },
+              `Task outcome reporting failed: ${errorText(err)}`,
+            );
           } finally {
             task.resolveSettled();
           }

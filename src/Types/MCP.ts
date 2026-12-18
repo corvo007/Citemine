@@ -40,11 +40,6 @@ export const mcpGetReferencesSchema = z.object({
   limit: z.number().int().positive().max(100).default(20),
 });
 
-export const mcpFindSimilarSchema = z.object({
-  paperId: z.string().min(1),
-  limit: z.number().int().positive().max(100).default(10),
-});
-
 export const mcpIngestPapersSchema = z.object({
   candidateIds: z.array(z.string().min(1)).min(1).max(3),
   libraryId: libraryTargetSchema,
