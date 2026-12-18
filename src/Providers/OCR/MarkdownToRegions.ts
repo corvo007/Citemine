@@ -8,7 +8,13 @@
  */
 
 import { ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
-import { htmlToText, querySelectorAttr, readableInlineText } from "@/Lib/Html/HtmlParser";
+import {
+  escapeNonMarkup,
+  findInlineMarkupSpans,
+  htmlToText,
+  querySelectorAttr,
+  readableMarkupText,
+} from "@/Lib/Html/HtmlParser";
 import { basename } from "node:path";
 import { parseHTML } from "linkedom";
 import { isPublisherNavigationLabel } from "@/Lib/Evidence/ChunkFilter";
@@ -56,9 +62,7 @@ export function dropMarkdownEscapes(text: string): string {
 
 /** Inline markup left in a caption line (sub/superscripts, emphasis) as readable text, like body text. */
 function readableCaption(text: string): string {
-  if (!/<[a-z][^>]*>/i.test(text)) return text;
-  const { document } = parseHTML(text);
-  return [...document.childNodes].map(readableInlineText).join("").replace(/\s+/g, " ").trim();
+  return readableMarkupText(text);
 }
 
 /**
@@ -103,10 +107,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     const cleaned = cleanEvidenceText(text);
     text = cleaned.text;
     // Preserve inline image alt text and link labels before removing residual markup.
-    if (text.includes("<") && /<[a-z][^>]*>/i.test(text)) {
-      const { document } = parseHTML(text);
-      text = [...document.childNodes].map(readableInlineText).join("").replace(/\s+/g, " ").trim();
-    }
+    text = readableMarkupText(text, { preserveNewlines: true });
     text = dropMarkdownEscapes(text);
     if (text.length > 0) {
       regions.push({
@@ -263,7 +264,11 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     }
 
     // HTML image: <img src="..."> or <div><img src="..."></div>
-    if (line.includes("<img") && line.includes("src") && htmlToText(line).trim().length === 0) {
+    if (
+      line.includes("<img") &&
+      line.includes("src") &&
+      htmlToText(escapeNonMarkup(line, findInlineMarkupSpans(line))).trim().length === 0
+    ) {
       flushText();
       const src = querySelectorAttr(line, "img[src]", "src");
       if (src != null) {
