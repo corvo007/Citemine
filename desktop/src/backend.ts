@@ -18,7 +18,7 @@ const bootstrapSchema = z.object({
 const bootstrapErrorSchema = z.object({ error: z.object({ message: z.string().min(1) }) });
 const commandErrorSchema = z.object({ stdout: z.string() });
 
-export type Backend = { origin: string; started: boolean };
+export type Backend = { origin: string; started: boolean; dataDir: string };
 export class BackendStartupError extends Error {}
 
 /** Runs the bundled SEA's `serve --daemon --json`: reuse, replace or start the daemon. */
@@ -93,5 +93,5 @@ export async function connectBackend(): Promise<Backend> {
       `This data directory is in use by a development service that does not serve the desktop interface. Stop that service and reopen CiteMine.\n\nData directory\n${result.dataDir}`,
     );
   }
-  return { origin: `http://127.0.0.1:${result.port}`, started: result.started };
+  return { origin: `http://127.0.0.1:${result.port}`, started: result.started, dataDir: result.dataDir };
 }

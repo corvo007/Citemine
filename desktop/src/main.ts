@@ -22,6 +22,7 @@ if (profile.length > 0) {
 }
 let window: BrowserWindow | null = null;
 let windowOrigin = "";
+let windowDataDir = "";
 let currentLanguage: ShellLanguage = "en";
 let updater: DesktopUpdater | null = null;
 let opening: Promise<void> | undefined;
@@ -32,7 +33,7 @@ function applyShellMenu(language: ShellLanguage): void {
   Menu.setApplicationMenu(
     applicationMenu(language, {
       onCheckForUpdates: () => {
-        void updater?.checkForUpdates({ manual: true });
+        void updater?.checkForUpdates({ origin: "menu" });
       },
     }),
   );
@@ -95,6 +96,7 @@ function recover(target: BrowserWindow, url: string, failed: boolean): Promise<v
         await openWindow();
         return;
       }
+      windowDataDir = backend.dataDir;
       if (!failed && !backend.started) return;
       await target.loadURL(URL.parse(url)?.origin === backend.origin ? url : backend.origin);
     } catch (error) {
@@ -139,12 +141,13 @@ async function createWindow(): Promise<void> {
   });
   // The window answers the click at once: the service takes seconds to start, about 20 s on a first launch.
   await next.loadURL(loadingPage(shellLanguage(app.getPreferredSystemLanguages())));
-  const { origin } = await connectBackend().catch((error: unknown) => {
+  const { origin, dataDir } = await connectBackend().catch((error: unknown) => {
     next.destroy();
     throw error;
   });
   if (next.isDestroyed()) return;
   windowOrigin = origin;
+  windowDataDir = dataDir;
   const canWriteClipboard = (permission: string, url: string): boolean =>
     permission === "clipboard-sanitized-write" && URL.parse(url)?.origin === origin;
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
@@ -177,9 +180,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
+    if (updater?.isQuitting() === true) return;
     void app.whenReady().then(openWindow);
   });
   app.on("activate", () => {
+    if (updater?.isQuitting() === true) return;
     void app.whenReady().then(openWindow);
   });
   app.on("window-all-closed", () => {
@@ -190,15 +195,21 @@ if (!app.requestSingleInstanceLock()) {
     .then(async () => {
       updater = createDesktopUpdater({
         getWindow: () => window,
-        getWindowOrigin: () => windowOrigin,
+        getDaemonLocation: () =>
+          windowOrigin.length > 0 && windowDataDir.length > 0
+            ? { origin: windowOrigin, portFile: join(windowDataDir, "daemon.port") }
+            : null,
         getLanguage: () => currentLanguage,
+        recoverBackend: async () => {
+          if (window != null && !window.isDestroyed()) {
+            await recover(window, window.webContents.getURL(), true);
+          }
+        },
       });
       applyShellMenu(shellLanguage(app.getPreferredSystemLanguages()));
       const isTrustedPageEvent = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean => {
         const fromMainFrame =
-          window != null &&
-          event.sender === window.webContents &&
-          event.senderFrame === window.webContents.mainFrame;
+          window != null && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame;
         return fromMainFrame && URL.parse(event.senderFrame?.url ?? "")?.origin === windowOrigin;
       };
       ipcMain.on("citemine:language-changed", (event, language: unknown) => {
@@ -211,14 +222,14 @@ if (!app.requestSingleInstanceLock()) {
       });
       ipcMain.handle("citemine:check-for-updates", async (event) => {
         if (!isTrustedPageEvent(event) || updater == null) return null;
-        return updater.checkForUpdates({ manual: false });
+        return updater.checkForUpdates({ origin: "page" });
       });
       ipcMain.handle("citemine:install-update", async (event) => {
         if (!isTrustedPageEvent(event) || updater == null) return { ok: false };
         return updater.installUpdate();
       });
-      app.on("before-quit", () => {
-        void updater?.prepareBeforeQuit();
+      app.on("before-quit", (event) => {
+        updater?.handleBeforeQuit(event);
       });
       ipcMain.handle("citemine:pick-directory", async (event, defaultPath: unknown): Promise<string | null> => {
         if (!isTrustedPageEvent(event) || window == null) return null;

@@ -1,6 +1,7 @@
 import { app, dialog, shell, type BrowserWindow } from "electron";
 import electronUpdater from "electron-updater";
 import { z } from "zod";
+import { stopDaemonIfIdle, type DaemonLocation } from "./daemonStop.js";
 import type { ShellLanguage } from "./menu.js";
 
 const { autoUpdater } = electronUpdater;
@@ -8,9 +9,6 @@ const { autoUpdater } = electronUpdater;
 const REPO_URL_PREFIX = "https://github.com/corvo007/Citemine/";
 const RELEASES_URL = "https://github.com/corvo007/Citemine/releases";
 const STARTUP_CHECK_DELAY_MS = 10_000;
-const SHUTDOWN_TIMEOUT_MS = 3_000;
-const DAEMON_EXIT_POLL_MS = 200;
-const DAEMON_EXIT_WAIT_MS = 5_000;
 
 export const desktopUpdateStateSchema = z.object({
   status: z.enum(["idle", "checking", "available", "downloading", "downloaded", "not-available", "error", "disabled"]),
@@ -23,6 +21,8 @@ export const desktopUpdateStateSchema = z.object({
 });
 export type DesktopUpdateState = z.infer<typeof desktopUpdateStateSchema>;
 
+export type UpdateCheckOrigin = "startup" | "menu" | "page";
+
 export interface DesktopInstallResult {
   ok: boolean;
   busy?: boolean;
@@ -34,16 +34,21 @@ const MESSAGES = {
     upToDateTitle: "当前已是最新版本",
     upToDateMessage: (version: string) => `CiteMine v${version} 已是最新版本。`,
     availableTitle: "发现新版本",
-    availableMacMessage: (version: string) => `CiteMine v${version} 已发布。请前往 GitHub Releases 下载最新版本安装包。`,
+    availableMacMessage: (version: string) =>
+      `CiteMine v${version} 已发布。请前往 GitHub Releases 下载最新版本安装包。`,
     downloadPageBtn: "前往下载页",
     laterBtn: "稍后",
     downloadedTitle: "更新已准备就绪",
     downloadedMessage: (version: string) =>
-      `CiteMine v${version} 已下载完成。可立即重启并安装更新，或在下次退出应用时自动安装。`,
+      `CiteMine v${version} 已下载完成。可立即重启并安装更新，或在下次无后台任务时退出应用自动安装。`,
     installNowBtn: "立即重启并更新",
     installLaterBtn: "退出时安装",
     busyTitle: "暂无法安装更新",
     busyMessage: "后台仍有研究或文献入库任务正在运行，请等待任务完成后再重启安装更新。",
+    stopFailedTitle: "暂无法安装更新",
+    stopFailedMessage: "无法确认 CiteMine 后台服务已完全停止，已取消本次安装。请稍后重试或手动退出后安装。",
+    installFailedTitle: "启动更新安装失败",
+    installFailedMessage: (detail: string) => `无法启动更新安装程序：${detail}`,
     errorTitle: "检查更新失败",
     errorMessage: (detail: string) => `无法检查更新：${detail}`,
     disabledTitle: "当前构建不支持自动更新",
@@ -60,11 +65,16 @@ const MESSAGES = {
     laterBtn: "Later",
     downloadedTitle: "Update ready to install",
     downloadedMessage: (version: string) =>
-      `CiteMine v${version} has been downloaded. Restart now to install, or install automatically when you quit.`,
+      `CiteMine v${version} has been downloaded. Restart now to install, or install automatically when you quit with no background tasks running.`,
     installNowBtn: "Restart & Update",
     installLaterBtn: "Install on Quit",
     busyTitle: "Update postponed",
     busyMessage: "Background research or ingestion tasks are still running. Wait for them to finish before installing.",
+    stopFailedTitle: "Update postponed",
+    stopFailedMessage:
+      "Could not confirm that the CiteMine background service has stopped. The update was postponed; try again shortly.",
+    installFailedTitle: "Update failed to start",
+    installFailedMessage: (detail: string) => `Could not launch the update installer: ${detail}`,
     errorTitle: "Update check failed",
     errorMessage: (detail: string) => `Could not check for updates: ${detail}`,
     disabledTitle: "Auto-update unavailable",
@@ -84,31 +94,20 @@ async function openAllowedReleaseUrl(url: string): Promise<void> {
   await shell.openExternal(safeUrl);
 }
 
-async function waitForDaemonExit(origin: string): Promise<void> {
-  const deadline = Date.now() + DAEMON_EXIT_WAIT_MS;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(500) });
-      if (!res.ok) return;
-    } catch {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, DAEMON_EXIT_POLL_MS));
-  }
-}
-
 export interface DesktopUpdater {
   scheduleStartupCheck: () => void;
-  checkForUpdates: (opts?: { manual?: boolean }) => Promise<DesktopUpdateState>;
+  checkForUpdates: (opts?: { origin?: UpdateCheckOrigin }) => Promise<DesktopUpdateState>;
   getState: () => DesktopUpdateState;
   installUpdate: () => Promise<DesktopInstallResult>;
-  prepareBeforeQuit: () => Promise<void>;
+  handleBeforeQuit: (event: Electron.Event) => void;
+  isQuitting: () => boolean;
 }
 
 export function createDesktopUpdater(deps: {
   getWindow: () => BrowserWindow | null;
-  getWindowOrigin: () => string;
+  getDaemonLocation: () => DaemonLocation | null;
   getLanguage: () => ShellLanguage;
+  recoverBackend: () => Promise<void>;
 }): DesktopUpdater {
   const isMac = process.platform === "darwin";
   const disabled = !app.isPackaged || process.env["CITEMINE_DISABLE_AUTO_UPDATE"] === "1";
@@ -124,11 +123,16 @@ export function createDesktopUpdater(deps: {
     message: null,
   });
 
-  let manualRequest = false;
+  let activeCheckOrigin: UpdateCheckOrigin | null = null;
   let startupScheduled = false;
   let promptedMacVersion: string | null = null;
   let promptedDownloadedVersion: string | null = null;
   let lastProgressBroadcast = 0;
+  let installingNow = false;
+  let installStarted = false;
+  let quitPrepState: "idle" | "running" | "done" = "idle";
+
+  const getState = (): DesktopUpdateState => state;
 
   const setState = (patch: Partial<DesktopUpdateState>): void => {
     state = desktopUpdateStateSchema.parse({ ...state, ...patch });
@@ -146,51 +150,134 @@ export function createDesktopUpdater(deps: {
     return dialog.showMessageBox(options);
   };
 
-  const stopDaemonIfIdle = async (): Promise<"stopped" | "busy"> => {
-    const origin = deps.getWindowOrigin();
-    if (origin.length === 0) return "stopped";
+  const launchQuitAndInstall = (
+    isSilent: boolean,
+    isForceRunAfter: boolean,
+  ): { ok: true } | { ok: false; detail: string } => {
+    let syncError: unknown = null;
+    const onSyncError = (err: unknown): void => {
+      syncError = err;
+    };
+    autoUpdater.once("error", onSyncError);
     try {
-      const res = await fetch(`${origin}/shutdown/idle`, {
-        method: "POST",
-        signal: AbortSignal.timeout(SHUTDOWN_TIMEOUT_MS),
-      });
-      if (res.status === 409) return "busy";
-      if (res.ok) {
-        await waitForDaemonExit(origin);
-      }
-      return "stopped";
-    } catch {
-      return "stopped";
+      autoUpdater.quitAndInstall(isSilent, isForceRunAfter);
+    } catch (err) {
+      syncError = err;
+    } finally {
+      autoUpdater.removeListener("error", onSyncError);
     }
+    if (syncError != null) {
+      const detail = syncError instanceof Error ? syncError.message : String(syncError);
+      return { ok: false, detail };
+    }
+    return { ok: true };
   };
 
   const installUpdate = async (): Promise<DesktopInstallResult> => {
     if (!canAutoInstall || state.status !== "downloaded") {
       return { ok: false, message: "No downloaded update is ready to install." };
     }
-    const stopOutcome = await stopDaemonIfIdle();
-    if (stopOutcome === "busy") {
-      const copy = MESSAGES[deps.getLanguage()];
-      await showMessageBox({
-        type: "warning",
-        title: copy.busyTitle,
-        message: copy.busyMessage,
-        buttons: [copy.okBtn],
-        defaultId: 0,
-        cancelId: 0,
-      });
-      return { ok: false, busy: true, message: copy.busyMessage };
+    if (installingNow || installStarted || quitPrepState === "running") {
+      return { ok: false, message: "Update installation is already in progress." };
     }
-    app.releaseSingleInstanceLock();
-    setImmediate(() => {
-      autoUpdater.quitAndInstall(false, true);
-    });
-    return { ok: true };
+    installingNow = true;
+    try {
+      const stopOutcome = await stopDaemonIfIdle(deps.getDaemonLocation());
+      const copy = MESSAGES[deps.getLanguage()];
+      if (stopOutcome.kind === "busy") {
+        await showMessageBox({
+          type: "warning",
+          title: copy.busyTitle,
+          message: copy.busyMessage,
+          buttons: [copy.okBtn],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        return { ok: false, busy: true, message: copy.busyMessage };
+      }
+      if (stopOutcome.kind === "failed") {
+        console.warn("CiteMine auto-updater: daemon stop failed before install:", stopOutcome.reason);
+        await showMessageBox({
+          type: "warning",
+          title: copy.stopFailedTitle,
+          message: copy.stopFailedMessage,
+          buttons: [copy.okBtn],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        return { ok: false, message: copy.stopFailedMessage };
+      }
+
+      installStarted = true;
+      app.releaseSingleInstanceLock();
+      // Silent upgrade + force relaunch matches the "Restart & Update" button and the verified /S NSIS path.
+      // BaseUpdater.quitAndInstall runs install() synchronously and schedules app.quit() via setImmediate().
+      const launched = launchQuitAndInstall(true, true);
+      if (!launched.ok) {
+        installStarted = false;
+        console.warn("CiteMine auto-updater: quitAndInstall failed synchronously:", launched.detail);
+        if (!app.requestSingleInstanceLock()) {
+          app.quit();
+          return { ok: false, message: launched.detail };
+        }
+        setState({ status: "downloaded", percent: 100, message: null });
+        void deps.recoverBackend();
+        const res = await showMessageBox({
+          type: "error",
+          title: copy.installFailedTitle,
+          message: copy.installFailedMessage(launched.detail),
+          buttons: [copy.okBtn, copy.downloadPageBtn],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        if (res.response === 1) await openAllowedReleaseUrl(state.releaseUrl);
+        return { ok: false, message: copy.installFailedMessage(launched.detail) };
+      }
+      return { ok: true };
+    } finally {
+      installingNow = false;
+    }
+  };
+
+  const handleBeforeQuit = (event: Electron.Event): void => {
+    if (!canAutoInstall || state.status !== "downloaded" || installStarted || quitPrepState === "done") {
+      return;
+    }
+    event.preventDefault();
+    if (quitPrepState === "running") {
+      return;
+    }
+    quitPrepState = "running";
+    void (async () => {
+      try {
+        const outcome = await stopDaemonIfIdle(deps.getDaemonLocation());
+        if (outcome.kind === "stopped") {
+          quitPrepState = "done";
+          installStarted = true;
+          const launched = launchQuitAndInstall(true, false);
+          if (!launched.ok) {
+            console.warn("CiteMine auto-updater: install on quit failed, exiting normally:", launched.detail);
+            setImmediate(() => app.quit());
+          }
+          return;
+        }
+        if (outcome.kind === "busy") {
+          console.warn("CiteMine auto-updater: postponing install on quit because background tasks are running");
+        } else {
+          console.warn(`CiteMine auto-updater: postponing install on quit (${outcome.reason})`);
+        }
+      } catch (err) {
+        console.warn("CiteMine auto-updater: unexpected error while preparing quit install:", err);
+      }
+      quitPrepState = "done";
+      setImmediate(() => app.quit());
+    })();
   };
 
   if (!disabled) {
     autoUpdater.autoDownload = !isMac;
-    autoUpdater.autoInstallOnAppQuit = !isMac;
+    // Controlled explicitly in handleBeforeQuit after confirming the daemon is idle and stopped.
+    autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowPrerelease = false;
 
     autoUpdater.on("checking-for-update", () => {
@@ -200,8 +287,8 @@ export function createDesktopUpdater(deps: {
     autoUpdater.on("update-available", (info) => {
       const version = info.version;
       const releaseUrl = releaseUrlForVersion(version);
-      const wasManual = manualRequest;
-      manualRequest = false;
+      const origin = activeCheckOrigin;
+      if (isMac) activeCheckOrigin = null;
       setState({
         status: isMac ? "available" : "downloading",
         latestVersion: version,
@@ -209,7 +296,7 @@ export function createDesktopUpdater(deps: {
         releaseUrl,
         message: null,
       });
-      if (isMac && (wasManual || promptedMacVersion !== version)) {
+      if (isMac && (origin === "menu" || promptedMacVersion !== version)) {
         promptedMacVersion = version;
         const copy = MESSAGES[deps.getLanguage()];
         void showMessageBox({
@@ -226,15 +313,15 @@ export function createDesktopUpdater(deps: {
     });
 
     autoUpdater.on("update-not-available", (info) => {
-      const wasManual = manualRequest;
-      manualRequest = false;
+      const origin = activeCheckOrigin;
+      activeCheckOrigin = null;
       setState({
         status: "not-available",
         latestVersion: info.version ?? app.getVersion(),
         percent: null,
         message: null,
       });
-      if (wasManual) {
+      if (origin === "menu") {
         const copy = MESSAGES[deps.getLanguage()];
         void showMessageBox({
           type: "info",
@@ -258,7 +345,7 @@ export function createDesktopUpdater(deps: {
     autoUpdater.on("update-downloaded", (info) => {
       const version = info.version;
       const releaseUrl = releaseUrlForVersion(version);
-      manualRequest = false;
+      activeCheckOrigin = null;
       setState({
         status: "downloaded",
         latestVersion: version,
@@ -284,11 +371,17 @@ export function createDesktopUpdater(deps: {
 
     autoUpdater.on("error", (err) => {
       const detail = err instanceof Error ? err.message : String(err);
-      const wasManual = manualRequest;
-      manualRequest = false;
+      // Synchronous quitAndInstall errors are handled directly by launchQuitAndInstall.
+      if (installStarted) return;
+      const origin = activeCheckOrigin;
+      activeCheckOrigin = null;
       console.warn("CiteMine auto-updater error:", detail);
-      setState({ status: "error", percent: null, message: detail });
-      if (wasManual) {
+      if (origin === "menu" || origin === "page") {
+        setState({ status: "error", percent: null, message: detail });
+      } else {
+        setState({ status: "idle", percent: null, message: null });
+      }
+      if (origin === "menu") {
         const copy = MESSAGES[deps.getLanguage()];
         void showMessageBox({
           type: "error",
@@ -304,10 +397,10 @@ export function createDesktopUpdater(deps: {
     });
   }
 
-  const checkForUpdates = async (opts: { manual?: boolean } = {}): Promise<DesktopUpdateState> => {
-    const manual = opts.manual === true;
+  const checkForUpdates = async (opts: { origin?: UpdateCheckOrigin } = {}): Promise<DesktopUpdateState> => {
+    const origin = opts.origin ?? "startup";
     if (disabled) {
-      if (manual) {
+      if (origin === "menu") {
         const copy = MESSAGES[deps.getLanguage()];
         const res = await showMessageBox({
           type: "info",
@@ -323,10 +416,11 @@ export function createDesktopUpdater(deps: {
     }
 
     if (state.status === "checking" || state.status === "downloading") {
+      if (origin !== "startup") activeCheckOrigin = origin;
       return state;
     }
     if (state.status === "downloaded") {
-      if (manual && state.latestVersion != null) {
+      if (origin === "menu" && state.latestVersion != null) {
         const copy = MESSAGES[deps.getLanguage()];
         const res = await showMessageBox({
           type: "info",
@@ -341,15 +435,21 @@ export function createDesktopUpdater(deps: {
       return state;
     }
 
-    manualRequest = manual;
+    activeCheckOrigin = origin;
     try {
       await autoUpdater.checkForUpdates();
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      if (state.status !== "error") {
-        setState({ status: "error", percent: null, message: detail });
+      console.warn("CiteMine auto-updater check rejected:", detail);
+      const currentStatus = getState().status;
+      if (origin === "menu" || origin === "page") {
+        if (currentStatus !== "error") {
+          setState({ status: "error", percent: null, message: detail });
+        }
+      } else if (currentStatus === "checking") {
+        setState({ status: "idle", percent: null, message: null });
       }
-      manualRequest = false;
+      activeCheckOrigin = null;
     }
     return state;
   };
@@ -359,17 +459,14 @@ export function createDesktopUpdater(deps: {
       if (disabled || startupScheduled) return;
       startupScheduled = true;
       const timer = setTimeout(() => {
-        void checkForUpdates({ manual: false });
+        void checkForUpdates({ origin: "startup" });
       }, STARTUP_CHECK_DELAY_MS);
       timer.unref();
     },
     checkForUpdates,
-    getState: () => state,
+    getState,
     installUpdate,
-    prepareBeforeQuit: async () => {
-      if (canAutoInstall && process.platform === "win32" && state.status === "downloaded") {
-        await stopDaemonIfIdle();
-      }
-    },
+    handleBeforeQuit,
+    isQuitting: () => quitPrepState === "running" || installStarted,
   };
 }
