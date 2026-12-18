@@ -120,9 +120,6 @@ async function* responseTurn(
   if (response.incomplete_details?.reason === "content_filter") {
     throw new ProviderError("OpenAI filtered the response (content_filter)", "openai", false);
   }
-  if (response.output.some((item) => item.type === "function_call" && item.status === "incomplete")) {
-    throw new ProviderError("OpenAI tool call exceeded the output token budget; increase Max tokens", "openai", false);
-  }
   const text = response.output
     .flatMap((item) => {
       if (item.type !== "message") return [];
@@ -132,9 +129,20 @@ async function* responseTurn(
       });
     })
     .join("");
-  const toolCalls = response.output.flatMap((item) =>
-    item.type === "function_call" ? [{ id: item.call_id, name: item.name, arguments: item.arguments }] : [],
-  );
+  const toolCalls: Array<{ id: string; name: string; arguments: string }> = [];
+  const truncatedToolCalls: Array<{ id: string; name: string; arguments: string }> = [];
+  for (const item of response.output) {
+    if (item.type !== "function_call") continue;
+    if (item.status === "incomplete") {
+      truncatedToolCalls.push({
+        id: item.call_id.length > 0 ? item.call_id : `truncated_call_${truncatedToolCalls.length}`,
+        name: item.name,
+        arguments: "{}",
+      });
+    } else {
+      toolCalls.push({ id: item.call_id, name: item.name, arguments: item.arguments });
+    }
+  }
   const openAIReasoning = response.output
     .filter((item) => item.type === "reasoning")
     .map((item) => openAIReasoningItemSchema.parse(item));
@@ -142,8 +150,14 @@ async function* responseTurn(
     type: toolCalls.length > 0 ? "tool_calls" : "text",
     text,
     toolCalls,
+    ...(truncatedToolCalls.length > 0 ? { truncatedToolCalls } : {}),
     openAIReasoning,
-    stopReason: response.status === "incomplete" ? "length" : toolCalls.length > 0 ? "tool_calls" : "stop",
+    stopReason:
+      response.status === "incomplete" || truncatedToolCalls.length > 0
+        ? "length"
+        : toolCalls.length > 0
+          ? "tool_calls"
+          : "stop",
     ...(response.usage != null
       ? {
           usage: {

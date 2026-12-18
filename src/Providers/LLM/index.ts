@@ -37,6 +37,7 @@ function llmGateFor(config: LlmProvider): Semaphore {
 import { adapter as openai } from "./OpenAI";
 import { adapter as anthropic } from "./Anthropic";
 import { adapter as gemini } from "./Gemini";
+import { splitTruncatedToolCalls } from "./Types";
 import type {
   ChatMessage,
   ToolSpec,
@@ -59,12 +60,14 @@ export {
   type OnTextChunk,
   type OnReasoningChunk,
   type OnUsage,
+  type OnFinish,
   type LlmAdapter,
   toolSpecSchema,
   toolCallSchema,
   tokenUsageSchema,
   llmToolResponseSchema,
   chatMessageSchema,
+  allReplyToolCalls,
   assistantMessageFrom,
 } from "./Types";
 
@@ -115,11 +118,12 @@ export async function chatComplete(
   config: LlmProvider,
   signal?: AbortSignal,
   onUsage?: OnUsage,
+  onFinish?: OnFinish,
 ): Promise<string> {
   return withRetry(
     async () => {
       const chunks: string[] = [];
-      for await (const chunk of streamChatOnce(systemPrompt, userMessage, config, signal, onUsage)) {
+      for await (const chunk of streamChatOnce(systemPrompt, userMessage, config, signal, onUsage, onFinish)) {
         chunks.push(chunk);
       }
       return chunks.join("");
@@ -311,19 +315,25 @@ export async function chatWithTools(
           throw failure;
         }
         if (resp.usage != null) call.onUsage()(resp.usage);
-        const shape = { toolCalls: resp.toolCalls.length, outputChars: resp.text.length, stopReason: resp.stopReason };
+        resp = splitTruncatedToolCalls(resp);
+        const truncatedCount = resp.truncatedToolCalls?.length ?? 0;
+        const shape = {
+          toolCalls: resp.toolCalls.length + truncatedCount,
+          outputChars: resp.text.length,
+          stopReason: resp.stopReason,
+        };
         // A response returned after the cancel or the attempt's timeout is partial, even if it already
         // holds text or tool-call fragments: a cut-off reply is not an answer and is not acted on.
         const cut = cutShort(signal, attemptTimeout, config, {
           partialTextChars: resp.text.length,
-          partialToolCalls: resp.toolCalls.length,
+          partialToolCalls: resp.toolCalls.length + truncatedCount,
           stopReason: resp.stopReason,
         });
         if (cut != null) {
           call.end(cut, shape);
           throw cut;
         }
-        if (resp.text.trim().length === 0 && resp.toolCalls.length === 0) {
+        if (resp.text.trim().length === 0 && resp.toolCalls.length === 0 && truncatedCount === 0) {
           const empty = new ProviderError(
             `${config.model}: LLM returned no text or tool calls`,
             config.provider,

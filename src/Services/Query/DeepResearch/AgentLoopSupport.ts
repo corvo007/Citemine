@@ -104,6 +104,47 @@ export function formatToolError(call: ToolCall, err: unknown): string {
   return `ERROR: ${message}. You may retry with different parameters or try a different approach.`;
 }
 
+/** Error returned to the model when a tool call's arguments were cut off at the output token limit. */
+export function formatTruncatedToolError(call: ToolCall, outputTokens?: number): string {
+  const limitNote =
+    outputTokens != null && outputTokens > 0 ? ` after ${outputTokens.toLocaleString()} output tokens` : "";
+  return (
+    `ERROR: Your previous response hit the output token limit${limitNote} while generating arguments for ${call.name}, ` +
+    `so this call was NOT executed. Retry ${call.name} with shorter arguments or split the work into smaller tool calls.`
+  );
+}
+
+/** Format a compact tool summary label for logs and traces, tagging any truncated tool calls. */
+export function formatReplyToolSummary(resp: LlmToolResponse): string {
+  const parts = [
+    ...resp.toolCalls.map((tc) => tc.name),
+    ...(resp.truncatedToolCalls ?? []).map((tc) => `${tc.name}(truncated)`),
+  ];
+  return parts.length > 0 ? parts.join("+") : "(text)";
+}
+
+/** Record truncated tool calls as non-executed ERROR tool results so history stays valid and the model can retry. */
+export function appendTruncatedToolErrors(
+  truncatedCalls: ToolCall[],
+  messages: ChatMessage[],
+  toolNames: string[],
+  consecutiveErrors: Array<{ tool: string; error: string }>,
+  agentId: string,
+  stepNum: number,
+  outputTokens: number,
+): void {
+  for (const call of truncatedCalls) {
+    toolNames.push(`${call.name}(truncated)`);
+    const errMsg = formatTruncatedToolError(call, outputTokens);
+    log.warn(
+      { module: "AgentLoop" },
+      `${agentId} step ${stepNum}: tool call "${call.name}" truncated at output limit (${outputTokens.toLocaleString()} out) — not executed`,
+    );
+    messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: errMsg });
+    consecutiveErrors.push({ tool: call.name, error: errMsg.slice(0, 100) });
+  }
+}
+
 // ── Todo helpers ──────────────────────────────────────────
 
 export function getBudgetTier(step: number, maxSteps: number): "HIGH" | "MEDIUM" | "LOW" | "CRITICAL" {
