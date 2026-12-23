@@ -1,0 +1,327 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Dark mode is a class on <html> (see lib/theme.ts) so the user can override the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Every component references these semantic names (bg-surface, text-ink,
+ * border-line, ...) instead of raw palette colors, so light/dark and future re-theming are a
+ * change here, not a grep across pages.
+ */
+:root {
+  --paper: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efece6;
+  --surface-3: #e5e1d9;
+  --line: #e2dfd7;
+  --line-strong: #cbc7bc;
+  --ink: #181817;
+  --ink-2: #3f3e3b;
+  --muted: #6b6963;
+  --faint: #97948c;
+  --accent: #1d56d8;
+  --accent-hover: #1746b3;
+  --accent-soft: #ebf1fd;
+  --accent-ink: #1640a3;
+  --ok: #18794e;
+  --ok-soft: #e3f5ec;
+  --warn: #b45d0a;
+  --warn-soft: #fcf0e1;
+  --danger: #c0362c;
+  --danger-soft: #fbe9e7;
+  --struct: #0d7a73;
+  --struct-soft: #e2f4f2;
+  --shadow-card: 0 1px 2px rgb(24 24 23 / 0.05), 0 1px 3px rgb(24 24 23 / 0.04);
+  --shadow-float: 0 12px 32px rgb(24 24 23 / 0.14), 0 2px 6px rgb(24 24 23 / 0.06);
+  color-scheme: light;
+}
+
+.dark {
+  --paper: #131416;
+  --surface: #1b1c1f;
+  --surface-2: #232529;
+  --surface-3: #2c2f35;
+  --line: #2b2d32;
+  --line-strong: #3e4149;
+  --ink: #eceae4;
+  --ink-2: #c7c4bc;
+  --muted: #949189;
+  --faint: #69665f;
+  --accent: #6b9cff;
+  --accent-hover: #89b1ff;
+  --accent-soft: #1b2a4a;
+  --accent-ink: #b8d0ff;
+  --ok: #4cc38a;
+  --ok-soft: #15311f;
+  --warn: #e5a04a;
+  --warn-soft: #3a2a12;
+  --danger: #f0766a;
+  --danger-soft: #3a1b18;
+  --struct: #43b8b0;
+  --struct-soft: #112f2d;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-struct: var(--struct);
+  --color-struct-soft: var(--struct-soft);
+  --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
+  --font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --font-serif:
+    "Iowan Old Style", "Source Serif 4", "Source Serif Pro", Charter, Georgia, "Songti SC", "Noto Serif CJK SC",
+    "SimSun", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Keyboard focus ring for buttons and links. Text fields carry their own focus border, so the
+   ring would draw a second frame inside the composer cards; menu items show focus by their
+   highlight background, and a ring drew a heavy frame around the item under the pointer. */
+:focus-visible:not(input, textarea, select, [contenteditable="true"], [role^="menuitem"]) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* The dim behind a menu, drawer or dialog. iOS 26 Safari tints its top and bottom bars with the
+   background-color of a fixed layer at the screen's edge and keeps that grey after the layer closes
+   (the page itself never scrolls, so it never samples again). Drawn as an image, the dim leaves the
+   bars the page's colour. `--scrim` sets how dark. */
+.scrim {
+  background-image: linear-gradient(rgb(0 0 0 / var(--scrim, 0.3)), rgb(0 0 0 / var(--scrim, 0.3)));
+}
+
+/* Page find (features/find): every match, and the current one above it. */
+::highlight(find-match) {
+  background-color: var(--warn-soft);
+  color: inherit;
+}
+::highlight(find-current) {
+  background-color: var(--warn);
+  color: var(--paper);
+}
+/* The text holding the current match drops its line clamp and height cap while it is shown. */
+[data-find-open],
+[data-find-open] * {
+  -webkit-line-clamp: unset !important;
+  max-height: none !important;
+  mask-image: none !important;
+}
+[data-find-open].truncate,
+[data-find-open] .truncate {
+  overflow: visible !important;
+  white-space: normal !important;
+}
+/* While matches are highlighted, Chromium rebuilds every highlight and repaints its text on each
+   style change, so an endless animation anywhere (the sidebar's running dot, a progress spinner) costs
+   that every frame: decorative loops hold still, the indicators stay visible. */
+:root[data-find-highlights] .animate-pulse-dot,
+:root[data-find-highlights] .animate-pulse,
+:root[data-find-highlights] .animate-spin,
+:root[data-find-highlights] .cursor-blink::after {
+  animation: none;
+}
+
+/* Long-form prose (answers, reports): token-driven typography colors, serif headings. */
+.prose-doc {
+  --tw-prose-body: var(--ink-2);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-lead: var(--ink-2);
+  --tw-prose-links: var(--accent-ink);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-counters: var(--muted);
+  --tw-prose-bullets: var(--line-strong);
+  --tw-prose-hr: var(--line);
+  --tw-prose-quotes: var(--ink-2);
+  --tw-prose-quote-borders: var(--line-strong);
+  --tw-prose-captions: var(--muted);
+  --tw-prose-code: var(--ink);
+  --tw-prose-pre-code: var(--ink);
+  --tw-prose-pre-bg: var(--surface-2);
+  --tw-prose-th-borders: var(--line-strong);
+  --tw-prose-td-borders: var(--line);
+  --tw-prose-invert-body: var(--ink-2);
+  --tw-prose-invert-headings: var(--ink);
+}
+
+.prose-doc h1,
+.prose-doc h2,
+.prose-doc h3 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.prose-doc h1 {
+  font-size: 1.5em;
+}
+
+/* A research note's own headings sit under its card's title, so none is much larger than its text. */
+.prose-note h1 {
+  font-size: 1.15em;
+}
+
+.prose-note h2 {
+  font-size: 1.07em;
+}
+
+.prose-note h3 {
+  font-size: 1em;
+}
+
+.prose-doc table,
+.prose-doc .caption {
+  font-size: 0.86em;
+}
+
+.prose-doc th,
+.prose-doc td {
+  vertical-align: top;
+}
+
+/* Long equations scroll within the report, including in narrow drawers and on phones. */
+.prose-doc .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25em;
+}
+
+/* Numbered reference entries: hanging indent under the "[n]" label, as a journal sets them. */
+.prose-doc .reference-entry {
+  margin: 0.4em -0.4em;
+  padding: 0.15em 0.4em 0.15em 3em;
+  text-indent: -2.6em;
+  font-size: 0.9em;
+  line-height: 1.6;
+  border-radius: 6px;
+  cursor: pointer;
+  scroll-margin-top: 1rem;
+}
+
+.prose-doc .reference-entry:hover,
+.prose-doc .reference-entry:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+.prose-doc :where(a) {
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.cursor-blink::after {
+  content: "|";
+  animation: blink 1s step-end infinite;
+  color: var(--accent);
+}
+
+/*
+ * Only the start is given and nothing is filled: the element rises to its own resting opacity and
+ * transform (a dimmed card ends dimmed), and its own styles rule again once the animation ends.
+ */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-pulse-dot {
+    animation: none;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--faint);
+  background-clip: padding-box;
+}

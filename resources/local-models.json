@@ -1,0 +1,58 @@
+{
+  "repo": "Corvo007/citemine-models",
+  "revision": "4afb17b376ad84396c582dc5a349abe46f061089",
+  "modelscope": {
+    "repo": "oscar15/citemine-models",
+    "revision": "3f661ca4bdeb8bfd0c2b651af1b77c5d6e32fc3d"
+  },
+  "files": [
+    {
+      "path": "pp_doclayoutv3.onnx",
+      "bytes": 130494714,
+      "sha256": "2aa03aa59436a635d6a338227a053ee7f8a290a6dff6e5db17cb03f6b889dbbe",
+      "group": "extraction"
+    },
+    {
+      "path": "tatr_structure.onnx",
+      "bytes": 60892466,
+      "sha256": "19ea62db2e4c0a09c1beecaf52957e7b1c4f12187eade0af6a3bacd26f78f11c",
+      "group": "extraction"
+    },
+    {
+      "path": "glyph_cnn.onnx",
+      "bytes": 5118002,
+      "sha256": "3a831e9758f7bd95a69bcc18917ef73b820ad9230c2165e36baa3fe29df0ca61",
+      "group": "extraction"
+    },
+    {
+      "path": "glyph_classes.json",
+      "bytes": 17054,
+      "sha256": "4748ba2dd9d3f0925f02ef9db5a93b0e0ae752e6995fc0220b9d253f027a659b",
+      "group": "extraction"
+    },
+    {
+      "path": "discourse/discourse.int8.onnx",
+      "bytes": 110669291,
+      "sha256": "d7c1bf7c48ce9701a944610fafd23d65f1487fca58775847b72679fdd87bcad4",
+      "group": "discourse"
+    },
+    {
+      "path": "discourse/manifest.json",
+      "bytes": 2130,
+      "sha256": "b4da6ff725eb2d5910e6b80b4ced024b7c5171c9d1639e2ff471d0689b2a4752",
+      "group": "discourse"
+    },
+    {
+      "path": "discourse/tokenizer.json",
+      "bytes": 706024,
+      "sha256": "9355eae89d401cee6b1f7c9acaf4791191e3b22c918e5f616b6baea13b66e748",
+      "group": "discourse"
+    },
+    {
+      "path": "discourse/tokenizer_config.json",
+      "bytes": 379,
+      "sha256": "9f0c2c65a70ea18113ffa2e717103e7210ea826e7acc3442b69b346686b55a48",
+      "group": "discourse"
+    }
+  ]
+}

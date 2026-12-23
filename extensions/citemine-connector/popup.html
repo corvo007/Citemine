@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CiteMine Connector</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">C<span>M</span></span><div><h1>CiteMine</h1><p>浏览器文献助手</p></div></div>
+    <button id="refresh" class="badge" data-tone="neutral" title="重新检查连接" aria-label="重新检查连接"><i></i><span id="status" role="status">检查连接…</span></button>
+  </header>
+  <main>
+    <p id="connection-note" class="connection-note" hidden></p>
+    <section class="article" aria-label="当前页面">
+      <div class="eyebrow"><span>当前页面</span><span id="site"></span></div>
+      <h2 id="title">正在读取页面…</h2>
+      <p id="article-note" class="muted">打开论文详情页，即可保存全文。</p>
+    </section>
+    <label for="library">保存至文献库</label>
+    <select id="library" disabled><option value="">正在读取文献库…</option></select>
+    <button id="ingest" class="primary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5" /></svg><span id="save-label">保存到文献库</span></button>
+    <section id="job-panel" class="notice" data-tone="neutral" role="status" aria-live="polite" hidden>
+      <div class="notice-heading"><strong id="job-label"></strong><button id="cancel" class="text-button" hidden>取消</button></div>
+      <p id="job"></p>
+    </section>
+    <p class="privacy">复用当前浏览器登录状态</p>
+  </main>
+  <footer>
+    <details id="institution">
+      <summary>机构访问 <span id="proxy-summary">未配置代理</span></summary>
+      <form id="proxy-settings" class="settings">
+        <div class="mode-tabs" role="tablist" aria-label="代理配置方式">
+          <button type="button" id="mode-preset" class="mode-tab" role="tab" aria-selected="true" data-mode="preset">高校预设 (138)</button>
+          <button type="button" id="mode-custom" class="mode-tab" role="tab" aria-selected="false" data-mode="custom">自定义代理</button>
+        </div>
+        <div id="preset-panel" class="proxy-panel">
+          <label for="preset-search">搜索高校名、省份或代理域名</label>
+          <input id="preset-search" placeholder="如 中国药科大学 / 江苏 / webvpn.cpu" spellcheck="false" autocomplete="off" />
+          <div id="preset-list" class="preset-list" role="listbox" aria-label="高校代理预设"></div>
+          <p id="preset-note" class="notice-inline" hidden></p>
+        </div>
+        <div id="custom-panel" class="proxy-panel" hidden>
+          <label for="proxyKind">代理类型</label>
+          <select id="proxyKind">
+            <option value="ezproxy">EZproxy（欧美高校常用）</option>
+            <option value="wengine">WebVPN（Wengine / 国内高校常用）</option>
+            <option value="subdomain">Subdomain（子域名映射，如北医）</option>
+          </select>
+          <label for="proxyHost">机构代理域名</label>
+          <input id="proxyHost" placeholder="例如 example-u.idm.oclc.org" spellcheck="false" autocomplete="off" aria-describedby="proxy-hint proxy-status" />
+          <details id="wengine-advanced" class="sub-details" hidden>
+            <summary>自定义 AES 密钥（绝大多数高校留空即可）</summary>
+            <label for="proxyKey">AES Key（16 字节，可留空）</label>
+            <input id="proxyKey" placeholder="默认 wrdvpnisthebest!" spellcheck="false" autocomplete="off" />
+            <label for="proxyIv">AES IV（16 字节，可留空）</label>
+            <input id="proxyIv" placeholder="默认 wrdvpnisthebest!" spellcheck="false" autocomplete="off" />
+          </details>
+        </div>
+        <div class="proxy-actions">
+          <button id="save-proxy" class="secondary" type="submit">保存</button>
+          <button id="clear-proxy" class="text-button" type="button" hidden>关闭代理</button>
+        </div>
+        <p id="proxy-hint" class="muted">原站访问失败后，按所选机构代理格式自动改写链接并重试（登录状态沿用当前浏览器）。使用校园 VPN 客户端直连时通常无需配置。</p>
+        <p id="proxy-status" class="muted" role="status" aria-live="polite" hidden></p>
+      </form>
+    </details>
+    <details id="pairing">
+      <summary>连接设置 <span id="version"></span></summary>
+      <div class="settings">
+        <label for="server">服务地址（默认本机，支持远程 HTTPS）</label><input id="server" value="http://127.0.0.1:3000" placeholder="http://127.0.0.1:3000 或 https://..." spellcheck="false" />
+        <label for="code">配对码（本机留空即可，远程连接时填写）</label><div class="pair-row"><input id="code" placeholder="远程连接时输入配对码" autocomplete="off" /><button id="pair" class="secondary">连接</button></div>
+        <p class="muted">本机服务默认自动连接，无需配对；连接远程服务（或开启令牌鉴权）时在 CiteMine 设置中生成配对码。</p>
+        <p id="pair-error" class="error" role="alert" hidden></p>
+      </div>
+    </details>
+  </footer>
+  <script src="proxyPresets.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

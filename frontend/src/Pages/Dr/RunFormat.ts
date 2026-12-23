@@ -1,0 +1,10 @@
+export function formatMs(ms: number): string {
+  const total = Math.round(ms / 1000);
+  const min = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${min}:${String(sec).padStart(2, "0")}`;
+}
+
+export function formatCost(value: number): string {
+  return `$${value.toFixed(2)}`;
+}

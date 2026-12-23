@@ -1,0 +1,83 @@
+---
+title: Models & settings
+description: Configure LLM providers, model roles, embeddings and rerankers, local vLLM, presets, and Health Check.
+---
+
+CiteMine is bring-your-own-key (BYOK) and vendor-neutral. After finishing initial onboarding, open **Settings** in the sidebar anytime to add providers, assign specific models per role, or switch to a fully local setup.
+
+## Configuring LLM services
+
+Go to **Settings → LLM Services** and click **Add service** to connect as many providers as you like:
+
+- **SiliconFlow**: provides LLM, Embedding, and Reranker with a single API key — the fastest path to get started.
+- **Hosted APIs**: OpenAI, Anthropic (Claude), Gemini, DeepSeek, OpenRouter, or any OpenAI-compatible relay.
+- **Local model servers**: vLLM or other local OpenAI-compatible endpoints (for example, `http://localhost:8000/v1`). Ollama and LM Studio also work for LLM and Embedding, while Reranker requires a `/rerank` or vLLM `/score` endpoint.
+
+<Callout type="warn" title="SiliconFlow China vs. International accounts are separate">
+  `siliconflow.cn` (China) and `siliconflow.com` (International) do not share accounts, balances, or API keys. If requests fail with `401`, check that your API Host matches the site that issued your key.
+</Callout>
+
+### Discovering and testing models
+
+After entering an API Host and API Key, you can verify models before saving:
+
+1. Click **Discover** to fetch the provider's model list and tick the models you want to add.
+2. Click **Test** to send a short generation request using the current form values and check latency.
+3. Click **Save** to persist your changes.
+
+<Callout type="info" title="Capability name for third-party relays">
+  Each model entry includes an optional **Capability name** field used to look up context window size, output limits, and cost estimates. If your relay exposes a model under a custom alias, enter the underlying official model name here; leave empty to use the Model ID directly.
+</Callout>
+
+## Assigning Model Roles
+
+In **Settings → Model Roles**, each step of the pipeline picks its own model explicitly with no silent fallback:
+
+| Role | Required | Purpose |
+| :--- | :---: | :--- |
+| **Planner** | Required | Analyzes the question and generates search queries and question dimensions. |
+| **Answer** | Required | Synthesizes cited answers and follow-ups from retrieved passages. |
+| **Evidence judge** | Optional | Evaluates passage relevance and writes a short note shown on each evidence card (not used when writing the answer). **When unconfigured, evidence cards simply omit relevance notes.** |
+| **Context compression** | Optional | Compresses long Deep Research and follow-up histories. **When unconfigured, no compression runs.** |
+| **DR coordinator / researcher / evaluator / writer** | Required for DR | Drives Deep Research field survey, parallel investigation, sufficiency evaluation, and chapter writing. |
+
+<Callout type="info" title="Thinking mode and generation parameters">
+  Each model allows optional overrides for **Thinking** (Not set / On / Off), **Max tokens**, and **Temperature**. Leaving them empty uses provider defaults and is recommended unless you hit output truncation or relay limits.
+</Callout>
+
+## Embedding and Reranker
+
+- **Embedding (Settings → Embedding)**: converts passages and queries into vectors for semantic search.
+- **Reranker (Settings → Reranker)**: rescores candidate passages by relevance to decide which become final evidence.
+
+<Callout type="warn" title="Changing the Embedding model requires reindexing">
+  Vector spaces and dimensions differ across embedding models. After changing your Embedding model or vector dimensions, the top banner warns “Vector index needs rebuilding. Search may use FTS fallback.” Keyword (FTS) search remains available in the meantime; run `citemine reindex` from the CLI (`citemine reindex --status` to follow progress, `citemine reindex --cancel` to pause with a resumable checkpoint) to restore full semantic and hybrid retrieval.
+</Callout>
+
+## Online Search, Local Retrieval, and Ingestion
+
+Default settings work reliably out of the box; adjust these sections only when needed:
+
+- **Online Search**: toggle search sources, PDF sources, downloaders (including enabling the paired **Edge / Chrome connector**), full-text providers, and reference sources; configure PDF acquisition strategy (**Race** or **Fallback**), optional contact email, and journal quality tiers.
+- **Local Retrieval**: tune FTS vs. vector (ANN) weights, candidate limits, minimum rerank score, how many passages answers read, and evidence judge concurrency.
+- **Ingestion & extraction**: set minimum body word count, toggle **Table recognition** and **Skip images**, and manage OCR providers.
+
+## Presets and Health Check
+
+### Presets (Settings → Presets)
+
+A preset is a complete snapshot of your **saved settings** (including API keys) so you can switch cleanly between setups (e.g., lab relay, local vLLM, low-cost Quick Search):
+
+- **Save current**: captures only changes already saved in each section (unsaved form edits are excluded).
+- **Apply**: replaces all current settings; check **Keep credentials when applying** to switch model selections while preserving your existing API keys.
+
+### Health Check (Settings → Health Check)
+
+Click **Run** to send read-only connectivity checks to every enabled LLM, Embedding, Reranker, and search service and inspect status and latency in milliseconds without modifying settings.
+
+**Confirm it works**: after changing providers or roles, run **Health Check** and confirm your active services report **OK** before starting a search or Deep Research run.
+
+## Data directory and offline mode
+
+- **Local data directory**: PDFs, extracted full text and tables, SQLite metadata, and vector indices are stored in your local data directory for straightforward backup and migration (view paths under **Settings → About**).
+- **Offline mode**: point LLM, Embedding, and Reranker to local vLLM (or another local `/rerank`-compatible service) and run Quick Search in **Local** mode to work completely offline.

@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "CiteMine Connector",
+  "version": "0.5.0",
+  "description": "Save papers to your local CiteMine library through your signed-in browser.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "tabs",
+    "cookies",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "CiteMine \u2014 \u4fdd\u5b58\u8bba\u6587",
+    "default_popup": "popup.html"
+  },
+  "minimum_chrome_version": "128",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "attachmentMonitor.html",
+        "attachmentMonitor.js"
+      ],
+      "matches": [
+        "https://*/*"
+      ]
+    }
+  ]
+}

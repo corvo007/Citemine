@@ -1,0 +1,92 @@
+---
+title: Quick Search and checking evidence
+description: Ask questions, inspect cited passages and tables, switch to Evidence only, follow up, and pin papers with @.
+---
+
+Quick Search is built for fast, verifiable answers to concrete research questions — such as oral bioavailability ranges, adverse-event rates from a clinical trial, or interface modification parameters in a material system. Local searches finish in ~20 seconds and hybrid online searches in ~1 minute, with ranked passages and full table headers appearing first before answer streaming begins.
+
+<Callout type="info" title="Why CiteMine searches body text and tables">
+  In the TREC Genomics benchmark, paragraph-level retrieval outperformed abstract-only search by **47% MAP** (Lin, *BMC Bioinformatics* 2009). CiteMine's built-in offline PDF engine recovers structured tables at **0.970 cell F1** across 1,443 real paper tables and repairs broken scientific glyphs (such as restoring `25 mg ml21` to `25 μg ml⁻¹`), indexing data rows together with their complete headers.
+</Callout>
+
+## Choosing search source, scope, and preference
+
+Below the Quick Search composer, combine the options that match your task:
+
+| Option | Choices | When to use |
+| :--- | :--- | :--- |
+| **Where to search** | **Local** | Search only full texts and tables already indexed in your local libraries (~20 s, no online downloads). |
+| | **Hybrid** | Search your local libraries first, then fetch and ingest additional papers online before reranking together. |
+| | **Online** | Search open academic indices (plus your paired campus browser connector), ingest full texts, and answer — works even with an empty library. |
+| **Search scope** | **All** / specific library | Restrict search to one topic library or search across all libraries. |
+| **Ingest new papers into** | Target library | Shown in Hybrid / Online mode; chooses which library tag newly downloaded papers receive. |
+| **Paper preference** | **Balanced** / **Classics first** / **Recent first** | Tunes online ranking: **Balanced** weighs recency, citations, and journal quality; **Classics first** prioritizes foundational highly cited studies; **Recent first** favors the last 3 years. |
+| **Output mode** | **With answer** / **Evidence only** | Generate a cited synthesis alongside passages, or skip AI synthesis and browse ranked passages directly. |
+
+<Callout type="info" title="Keyboard shortcuts">
+  Press `⌘K` (macOS) or `Ctrl+K` (Windows / Linux) anywhere in the app to focus the question box. Press `⌘F` / `Ctrl+F` on long answers or reports for in-page search.
+</Callout>
+
+## Inspecting every citation
+
+Once the answer streams in, each quantitative claim or factual statement carries numbered superscripts (`[5]`, `[16]`).
+
+1. **Click any citation badge**: the right-hand evidence panel highlights and scrolls directly to the matching card.
+2. **Inspect the source**: click **Inspect** on a card to read the complete passage, page number, section type (Abstract / Introduction / Methods / Results / Discussion), and paper metadata. When a passage comes from a table, CiteMine displays the relevant data rows together with the full table header.
+3. **Jump across multiple citations**: with the source inspector open, press `←` / `→` to step through every place that paper is cited in the answer.
+
+<Screenshot
+  src="/screenshots/en/quick-search.png"
+  alt="Quick Search showing cited answer on the left and source passages on the right"
+  caption="Clicking any citation number highlights and scrolls to its exact source passage and page number"
+/>
+
+## Evidence-only mode and research-gap filtering
+
+When you want to scan raw evidence yourself without an AI summary, switch **Output mode** to **Evidence only**:
+
+- The header breaks your question into **Question dimensions** and highlights which dimensions each card covers or leaves uncovered.
+- When the **Evidence judge** role is configured, each card includes a one-line **AI relevance note** so you can triage passages in seconds.
+- Use the filter chips at the top of the evidence panel to narrow by **All / Full text / Tables & figures**, or filter by sentence-level discourse labels such as **Research gap**, **Limitation**, and **Future work**.
+
+<Screenshot
+  src="/screenshots/en/list-only.png"
+  alt="Evidence-only mode filtering passages by question dimensions and discourse labels"
+  caption="Evidence-only mode: skip AI summaries and filter passages, tables, and research gaps directly"
+/>
+
+## Follow-ups and pinning papers with `@`
+
+### Continuing with follow-ups
+
+Below any Quick Search result (including Evidence-only runs) or Deep Research report, you can ask **Follow-up** questions:
+
+- **Quote-to-follow-up**: highlight any text in the answer above and click **Quote in follow-up** to drill into that exact statement.
+- **Automatic evidence lookup**: if current passages are not enough, follow-ups can search your local library, fetch new papers online, or query ClinicalTrials.gov, FDA labels, and openFDA FAERS for biomedical questions.
+- **Regenerate in place**: click **Regenerate** on an earlier answer to rerun it (CiteMine confirms before clearing subsequent follow-up turns).
+
+### Pinning specific library papers with `@`
+
+Type `@` in any Quick Search, Follow-up, or Deep Research composer to search your local library by title, author, or year (`↑↓` to choose, `Enter` to cite):
+
+- **In Quick Search**: passages from `@`-cited papers are guaranteed to be included in the answer context.
+- **In Deep Research**: `@`-cited papers are handed to researchers for priority full-text reading.
+
+<Screenshot
+  src="/screenshots/en/mention.png"
+  alt="Typing @ in the composer to search and pin a library paper"
+  caption="Type @ to pin specific papers from your local library directly into the query context"
+/>
+
+## Organizing and exporting answers
+
+- **Recent answers & groups**: search past runs by title, question, or answer text and organize them into custom groups. Deleting an answer removes only the run history and snapshots — your library papers and PDFs remain untouched.
+- **Export**: copy the answer, export to **Word** (`.docx`), export **RIS / BibTeX** references, or click **Write to Zotero…** to send cited papers straight to a Zotero collection.
+
+## Confirming your workflow
+
+After running a Quick Search, verify these three points:
+
+1. Clicking key numbers in the answer jumps to the exact source passage or table on the right.
+2. Switching to **Evidence only** or filtering by **Tables & figures** / **Research gap** narrows the list as expected.
+3. Clicking **Export references** exports clean RIS / BibTeX files or writes cited papers to Zotero.

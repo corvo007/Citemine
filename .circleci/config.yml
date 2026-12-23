@@ -1,0 +1,78 @@
+version: 2.1
+
+# Desktop installers for first-install testing, the linux-x64 / win32-x64 jobs of
+# .github/workflows/package.yml.
+jobs:
+  desktop-linux-x64:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Node 22
+          command: |
+            curl -fsSL https://nodejs.org/dist/v22.21.1/node-v22.21.1-linux-x64.tar.xz | sudo tar -xJ -C /usr/local --strip-components=1
+            sudo npm i -g yarn@1
+            node --version
+      - run: yarn install --frozen-lockfile
+      - run: yarn --cwd frontend install --frozen-lockfile && yarn --cwd frontend build
+      - run: node scripts/build-sea.mjs --zip
+      - run: node scripts/smoke.mjs "$(ls release-sea/citemine-*.* | head -1)"
+      - run:
+          name: First-use local model download smoke (Linux)
+          command: node scripts/smoke-model-download.mjs "$(ls release-sea/citemine-*.* | head -1)"
+      - run: yarn --cwd desktop install --frozen-lockfile && yarn --cwd desktop package
+      - run:
+          name: Report package sizes
+          command: ls -lh release-sea/ release-desktop/
+      - store_artifacts:
+          path: release-desktop
+          destination: desktop-linux-x64
+
+  desktop-win32-x64:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    steps:
+      - checkout
+      - run:
+          name: Node 22
+          command: |
+            nvm install 22.23.5
+            nvm use 22.23.5
+            npm i -g yarn@1
+      - run: yarn install --frozen-lockfile
+      - run: yarn --cwd frontend install --frozen-lockfile; yarn --cwd frontend build
+      - run: node scripts/build-sea.mjs --zip
+      - run:
+          name: Smoke test
+          shell: bash.exe
+          command: node scripts/smoke.mjs "$(ls release-sea/citemine-*.* | head -1)"
+      - run:
+          name: First-use local model download smoke (Windows)
+          shell: bash.exe
+          command: node scripts/smoke-model-download.mjs "$(ls release-sea/citemine-*.* | head -1)"
+      - run: yarn --cwd desktop install --frozen-lockfile; yarn --cwd desktop package
+      - run:
+          name: Report package sizes
+          command: |
+            Get-ChildItem release-sea, release-desktop -File |
+              Select-Object Name, @{Name="MB";Expression={[math]::Round($_.Length / 1MB, 2)}} |
+              Format-Table -AutoSize
+      - store_artifacts:
+          path: release-desktop
+          destination: desktop-win32-x64
+
+workflows:
+  desktop:
+    jobs:
+      - desktop-linux-x64:
+          filters:
+            branches:
+              only: ci/oobe-build
+      - desktop-win32-x64:
+          filters:
+            branches:
+              only: ci/oobe-build

@@ -1,0 +1,94 @@
+# Dependencies
+node_modules/
+
+# Runtime data
+data/
+*.db
+*.db-journal
+*.db-wal
+
+# User presets and OpenRouter cache live under DATA_DIR but presets/ may be
+# regenerated locally during dev — never commit it.
+presets/
+
+# Build output
+dist/
+dist-sea/
+dist-release/
+release/
+release-sea/
+release-desktop/
+desktop/build/
+drizzle/
+
+# Environment
+.env
+.env.*
+
+# LanceDB
+*.lance/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
+
+# Temp
+tmp/
+*.tmp
+
+# Test scripts (may contain API keys)
+test_*.py
+src/test-*.ts
+
+# Worktrees
+.worktrees/
+
+# Legacy (Python)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Reference repos (cloned for domain knowledge extraction, local only)
+docs/research/refs/*/
+
+# Benchmark data (local only)
+OHR-Bench/
+realworld/pdf
+.playwright-mcp/
+.playwright/
+.playwright-cli/
+journal_data/
+PDFMathTranslate-next/
+/models/
+.venv-bench/
+scripts/extension-poc/
+
+# Old native addon location (remove after migration verified)
+/native/
+
+# Rust PoC (experimental, not production)
+bench-ncnn/
+bench-layout/
+
+# Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
+
+# Screenshots / design references
+*.png
+!docs/assets/*.png
+!website/public/**/*.png
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+*.log

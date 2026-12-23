@@ -1,0 +1,319 @@
+/** Semantic Scholar website session client: the AWS WAF token, the UI version, and GET / POST on the site's own API. Used by the S2 website search and reference providers. */
+import { Impit } from "impit";
+import { CookieJar } from "tough-cookie";
+import { z } from "zod";
+import { ProviderError } from "@/Lib/Errors/ApiError";
+import {
+  createNodeTlsClient,
+  getActiveGlobalProxyUrl,
+  hasCustomNodeCaBundle,
+  type HttpClientLike,
+  type HttpResponse,
+} from "@/Lib/HttpClient";
+import { log } from "@/Lib/Logger";
+import { getS2BrowserProfile, type S2BrowserProfile } from "@/Providers/Clients/SemanticScholarBrowserProfile";
+import {
+  buildWafPayload,
+  parseWafChallengeScript,
+  takeMultipartPayload,
+  type WafInputs,
+} from "@/Providers/Clients/SemanticScholarWaf";
+
+export const S2_ORIGIN = "https://www.semanticscholar.org";
+const S2_DOMAIN = "www.semanticscholar.org";
+
+const wafInputsSchema = z
+  .object({
+    challenge_type: z.string(),
+    difficulty: z.number().int().positive(),
+    challenge: z.object({ input: z.string() }).passthrough(),
+  })
+  .passthrough();
+
+const wafVerifySchema = z.object({ token: z.string().min(1) }).passthrough();
+
+export interface InternalSearchOptions {
+  timeoutMs: number;
+  proxyUrl?: string;
+  signal?: AbortSignal;
+}
+
+interface PageBootstrap {
+  challengeUrl: string | undefined;
+  uiVersion: string | undefined;
+}
+
+interface SessionOptions extends InternalSearchOptions {
+  profile: S2BrowserProfile;
+}
+
+type S2HttpClient = HttpClientLike;
+
+/** A browser session on the S2 website: the WAF token (in the client's cookie jar) and the UI version its API calls need. */
+export interface S2WebSession {
+  client: S2HttpClient;
+  uiVersion: string;
+  /** The page the session loaded, sent as the referer of its API calls. */
+  pageUrl: string;
+  options: SessionOptions;
+}
+
+/**
+ * Open a session on `pageUrl` and use it. When AWS WAF asks for a CAPTCHA, a fresh token already
+ * failed: retry once, and only when the browser version has changed.
+ */
+export async function withS2WebSession<T>(
+  pageUrl: string,
+  options: InternalSearchOptions,
+  use: (session: S2WebSession) => Promise<T>,
+): Promise<T> {
+  const profile = await getS2BrowserProfile(options);
+  try {
+    return await use(await openSession(pageUrl, { ...options, profile }));
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    if (!(error instanceof ProviderError) || error.details?.["wafAction"] !== "captcha") throw error;
+    const refreshed = await getS2BrowserProfile(options, true);
+    if (refreshed.major === profile.major) throw error;
+    log.info({ module: "S2Internal" }, `Retrying with refreshed Chrome/${refreshed.major} profile`);
+    return use(await openSession(pageUrl, { ...options, profile: refreshed }));
+  }
+}
+
+async function openSession(pageUrl: string, options: SessionOptions): Promise<S2WebSession> {
+  options.signal?.throwIfAborted();
+  log.debug({ module: "S2Internal" }, `Starting fresh WAF session with Chrome/${options.profile.major}`);
+  const jar = new CookieJar();
+  const effectiveProxy = options.proxyUrl ?? getActiveGlobalProxyUrl(pageUrl);
+  const client: S2HttpClient =
+    hasCustomNodeCaBundle() && options.proxyUrl == null
+      ? createNodeTlsClient(jar, options.timeoutMs)
+      : new Impit({
+          browser: "chrome142",
+          cookieJar: jar,
+          timeout: options.timeoutMs,
+          proxyUrl: effectiveProxy,
+        });
+
+  let bootstrap = await loadPageBootstrap(client, pageUrl, options);
+  if (bootstrap.challengeUrl != null) {
+    const token = await solveWafToken(client, bootstrap.challengeUrl, options);
+    await jar.setCookie(
+      `aws-waf-token=${token}; Domain=.semanticscholar.org; Path=/; Secure; SameSite=None`,
+      S2_ORIGIN,
+    );
+    // A 202 interstitial contains the challenge but no application metadata.
+    if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
+      bootstrap = await loadPageBootstrap(client, pageUrl, options);
+    }
+  }
+  if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
+    throw new Error("S2 internal bootstrap metadata missing after WAF verification: uiVersion=false");
+  }
+  return { client, uiVersion: bootstrap.uiVersion, pageUrl, options };
+}
+
+/** POST a JSON body to one of the website's API paths (`/api/1/...`) as its pages do, and parse the JSON. */
+export async function s2WebPost(session: S2WebSession, path: string, body: unknown, stage: string): Promise<unknown> {
+  const response = await session.client.fetch(`${S2_ORIGIN}${path}`, {
+    method: "POST",
+    headers: searchHeaders(session.options.profile, session.uiVersion, session.pageUrl),
+    body: JSON.stringify(body),
+    timeout: session.options.timeoutMs,
+    signal: session.options.signal,
+  });
+  const text = await response.text();
+  ensureStatus(stage, response, text.length);
+  return parseJson(text, stage);
+}
+
+/** GET one of the website's API paths (`/api/1/...`) as its pages do, and parse the JSON. */
+export async function s2WebGet(session: S2WebSession, path: string, stage: string): Promise<unknown> {
+  const response = await session.client.fetch(`${S2_ORIGIN}${path}`, {
+    headers: apiGetHeaders(session.options.profile, session.uiVersion, session.pageUrl),
+    timeout: session.options.timeoutMs,
+    signal: session.options.signal,
+  });
+  const text = await response.text();
+  ensureStatus(stage, response, text.length);
+  return parseJson(text, stage);
+}
+
+async function loadPageBootstrap(
+  client: S2HttpClient,
+  pageUrl: string,
+  options: SessionOptions,
+): Promise<PageBootstrap> {
+  const response = await client.fetch(pageUrl, {
+    headers: pageHeaders(options.profile),
+    timeout: options.timeoutMs,
+    signal: options.signal,
+  });
+  const html = await response.text();
+  ensureStatus("S2 internal bootstrap page", response, html.length, [200, 202]);
+
+  const challengeUrl = extractChallengeUrl(html);
+  const uiVersion = extractMetaContent(html, "s2-ui-version");
+
+  if (challengeUrl == null && (uiVersion == null || uiVersion.length === 0)) {
+    throw new Error(
+      `S2 internal bootstrap metadata missing: challenge=${challengeUrl != null}, uiVersion=${uiVersion != null}`,
+    );
+  }
+  if (challengeUrl != null) validateChallengeUrl(challengeUrl);
+
+  return { challengeUrl, uiVersion };
+}
+
+async function solveWafToken(client: S2HttpClient, challengeUrl: string, options: SessionOptions): Promise<string> {
+  const challengeResponse = await client.fetch(challengeUrl, {
+    headers: wafHeaders(options.profile),
+    timeout: options.timeoutMs,
+    signal: options.signal,
+  });
+  const challengeScript = await challengeResponse.text();
+  ensureStatus("S2 AWS WAF challenge.js", challengeResponse, challengeScript.length);
+
+  const endpointBase = challengeUrl.slice(0, -"/challenge.js".length);
+  const inputsResponse = await client.fetch(`${endpointBase}/inputs?client=browser`, {
+    headers: wafHeaders(options.profile),
+    timeout: options.timeoutMs,
+    signal: options.signal,
+  });
+  const inputsText = await inputsResponse.text();
+  ensureStatus("S2 AWS WAF inputs", inputsResponse, inputsText.length);
+  const inputs = wafInputsSchema.parse(parseJson(inputsText, "S2 AWS WAF inputs")) as WafInputs;
+
+  const parsedScript = parseWafChallengeScript(challengeScript);
+  const payload = buildWafPayload(inputs, S2_DOMAIN, options.profile.userAgent, parsedScript);
+  const multipartPayload = takeMultipartPayload(payload);
+  const form = new FormData();
+  form.append(parsedScript.solutionField, multipartPayload.solution);
+  form.append(parsedScript.metadataField, multipartPayload.metadata);
+
+  const verifyResponse = await client.fetch(`${endpointBase}/mp_verify`, {
+    method: "POST",
+    headers: wafHeaders(options.profile),
+    body: form,
+    timeout: options.timeoutMs,
+    signal: options.signal,
+  });
+  const verifyText = await verifyResponse.text();
+  ensureStatus("S2 AWS WAF mp_verify", verifyResponse, verifyText.length);
+  return wafVerifySchema.parse(parseJson(verifyText, "S2 AWS WAF mp_verify")).token;
+}
+
+function commonBrowserHeaders(profile: S2BrowserProfile): Record<string, string> {
+  return {
+    Connection: "keep-alive",
+    "sec-ch-ua-platform": '"Windows"',
+    "User-Agent": profile.userAgent,
+    "sec-ch-ua": profile.clientHints,
+    "sec-ch-ua-mobile": "?0",
+    Accept: "*/*",
+    "Accept-Encoding": "gzip, deflate, br, zstd",
+    "Accept-Language": "en-US,en;q=0.9",
+  };
+}
+
+function pageHeaders(profile: S2BrowserProfile): Record<string, string> {
+  return {
+    ...commonBrowserHeaders(profile),
+    Accept:
+      "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8," +
+      "application/signed-exchange;v=b3;q=0.7",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Site": "none",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Dest": "document",
+  };
+}
+
+function wafHeaders(profile: S2BrowserProfile): Record<string, string> {
+  return {
+    ...commonBrowserHeaders(profile),
+    "Sec-Fetch-Site": "cross-site",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Dest": "empty",
+  };
+}
+
+function searchHeaders(profile: S2BrowserProfile, uiVersion: string, referer: string): Record<string, string> {
+  return {
+    ...commonBrowserHeaders(profile),
+    "Cache-Control": "no-cache,no-store,must-revalidate,max-age=-1",
+    "X-S2-UI-Version": uiVersion,
+    "X-S2-Client": "webapp-browser",
+    "Content-Type": "application/json",
+    Origin: S2_ORIGIN,
+    "Sec-Fetch-Site": "same-origin",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Dest": "empty",
+    Referer: referer,
+  };
+}
+
+/** As `searchHeaders`, for a same-origin GET: browsers send no Origin or Content-Type with it. */
+function apiGetHeaders(profile: S2BrowserProfile, uiVersion: string, referer: string): Record<string, string> {
+  const { Origin: _origin, "Content-Type": _contentType, ...headers } = searchHeaders(profile, uiVersion, referer);
+  return headers;
+}
+
+function validateChallengeUrl(value: string): void {
+  const url = new URL(value);
+  if (
+    url.protocol !== "https:" ||
+    !(url.hostname.endsWith(".awswaf.com") || url.hostname === "awswaf.com") ||
+    !url.pathname.endsWith("/challenge.js")
+  ) {
+    throw new Error(`Unexpected S2 AWS WAF challenge URL: ${url.origin}${url.pathname}`);
+  }
+}
+
+function extractChallengeUrl(html: string): string | undefined {
+  for (const match of html.matchAll(/<script\b[^>]*>/gi)) {
+    const src = extractHtmlAttribute(match[0], "src");
+    if (src != null && src.includes(".awswaf.com/") && src.endsWith("/challenge.js")) return src;
+  }
+  return undefined;
+}
+
+function extractMetaContent(html: string, expectedName: string): string | undefined {
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (extractHtmlAttribute(match[0], "name") === expectedName) {
+      return extractHtmlAttribute(match[0], "content");
+    }
+  }
+  return undefined;
+}
+
+function extractHtmlAttribute(tag: string, attribute: string): string | undefined {
+  const escaped = attribute.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\s*=\\s*["']([^"']+)["']`, "i").exec(tag)?.[1];
+}
+
+function parseJson(text: string, stage: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${stage} returned invalid JSON (${text.length} bytes)`, { cause: error });
+  }
+}
+
+function ensureStatus(
+  stage: string,
+  response: HttpResponse,
+  bodyLength: number,
+  allowed: readonly number[] = [200],
+): void {
+  if (!allowed.includes(response.status)) {
+    const wafAction = response.headers.get("x-amzn-waf-action");
+    const reason = wafAction === "captcha" ? "; AWS WAF CAPTCHA required" : "";
+    throw new ProviderError(
+      `${stage} failed: HTTP ${response.status}${reason} (${bodyLength} bytes)`,
+      "semantic_scholar_internal",
+      wafAction !== "captcha",
+      { stage, upstreamStatus: response.status, wafAction },
+    );
+  }
+}

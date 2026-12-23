@@ -1,0 +1,110 @@
+---
+title: 接入已有工具
+description: 配置 Zotero 导入与写回、校园网浏览器连接器，以及在 Claude Code / Cursor / Codex 中使用 21 个 MCP 工具。
+---
+
+CiteMine 直接融入您现有的文献管理与 AI 协作工具链：双向同步 Zotero 书库、复用本机机构会话获取期刊付费全文，并通过 21 个标准 MCP 工具为 Claude Code、Cursor 与 Codex 补齐本地正文表格与监管库检索能力。
+
+## Zotero 导入与写回
+
+通过 Zotero 本地接口，可将现有书库一键导入并增量同步至 CiteMine，亦可将 CiteMine 新发现的论文与综述参考文献一键写回 Zotero。
+
+### 前提条件
+
+- **导入与同步**：安装 **Zotero 7 或更新版本**，并打开 Zotero **设置 → 高级**，勾选 **允许此计算机上的其他应用程序与 Zotero 通信**（开启本地 API）。
+- **写回 Zotero（可选）**：若需要从 CiteMine 将论文写回 Zotero，还需安装 Better BibTeX 仓库发布的 **Debug Bridge** 插件（3.0.1 支持 Zotero 7–12），并在 Zotero **设置 → 高级 → 配置编辑器** 中为 `extensions.zotero.debug-bridge.token` 设置一个随机长字符串。
+
+### 配置与验证步骤
+
+<Steps>
+  <Step>
+    保持 Zotero 桌面端处于运行状态，打开 CiteMine **设置 → Zotero**。
+  </Step>
+  <Step>
+    本机同时运行两者时，Zotero 桌面接口地址保持默认即可；若使用 Debug Bridge 写回功能，将刚才设置的 Token 填入对应输入框并点击 **保存**。
+  </Step>
+  <Step>
+    **确认结果**：前往 **论文库** 页，在右侧 Zotero 状态区应看到 **Zotero 已连接**（若配置了写回，同时显示 **Debug Bridge 可用**）。随后即可点击 **从 Zotero 导入** 或 **同步** 选择目标集合。
+  </Step>
+</Steps>
+
+<Callout type="info" title="Docker 或跨设备运行时的 Zotero 地址与附件路径">
+  容器内的 `localhost` 指向容器本身。在 macOS 上用 Docker Desktop 或 colima 运行、Zotero 在同一台电脑上时，将 Zotero 桌面接口地址改为 `http://host.docker.internal:23119`（也可在启动前设置 `CITEMINE_ZOTERO_URL`）。附件方面，先将 Zotero 附件目录挂载/共享到 CiteMine 所在环境，再在 **设置 → Zotero → 附件路径映射** 中填写「Zotero 端目录」与「CiteMine 端目录」的绝对路径。本机直接运行桌面版时两项均保持默认即可。
+</Callout>
+
+## 浏览器校园网连接器（获取付费全文）
+
+多数云端工具遇到期刊付费墙便止步于摘要页。CiteMine 提供 **Edge / Chrome 浏览器扩展**，直接通过本机浏览器中已登录的机构订阅会话获取付费全文。
+
+### 安装与配对
+
+<Steps>
+  <Step>
+    确保 CiteMine 正在运行，在 Edge 或 Chrome 地址栏打开扩展管理页（`edge://extensions` 或 `chrome://extensions`），开启 **开发者模式**，点击 **加载解压缩的扩展**，选择仓库中的 `extensions/citemine-connector` 目录。
+  </Step>
+  <Step>
+    在 CiteMine 中打开 **设置 → 在线检索 → Edge / Chrome 连接器**，点击 **生成配对码**（5 分钟内有效）。
+  </Step>
+  <Step>
+    点击浏览器右上角的 CiteMine Connector 扩展图标，展开 **连接设置**，输入配对码完成配对。状态变为 **已连接** 即成功。
+  </Step>
+  <Step>
+    **（可选）配置机构 EZproxy**：若所在机构使用 EZproxy 校外访问，在扩展弹窗中打开 **机构访问**，填写机构代理域名（如 `example-u.idm.oclc.org` 或带端口的自建代理 `ezproxy.example.edu:2443`）并点击 **保存**。直连失败时扩展会自动通过机构代理重试；留空则关闭自动代理回退。
+  </Step>
+  <Step>
+    **在在线检索中启用自动回退**：返回 CiteMine **设置 → 在线检索 → 下载器**，启用 **Edge / Chrome 连接器** 并保存。此后，常规开放获取途径失败时，在线检索与 Deep Research 会自动通过浏览器重试获取全文。
+  </Step>
+  <Step>
+    **确认结果**：在浏览器中打开一篇所在机构有全文权限的期刊文章页面，点击扩展图标选择目标论文库并点击 **保存到文献库**；完成后前往 CiteMine **论文库**，确认该论文出现且详情中有正文段落。
+  </Step>
+</Steps>
+
+<Callout type="info" title="支持的常见出版商">
+  自动机构代理回退覆盖 Nature、Wiley、ScienceDirect、Springer、ACS、RSC、Taylor & Francis、Science、PNAS、Cell、Oxford、Cambridge、BMJ、JAMA、NEJM、LWW、SAGE、Karger、Thieme、Frontiers、MDPI、PLOS、eLife、IEEE、IOP、AIP 与 APS 等主流学术平台；手动点击「保存到文献库」支持任意公开 HTTPS 论文页面。
+</Callout>
+
+## 接入 Claude Code / Cursor / Codex（MCP）
+
+CiteMine 内置 **21 个标准 MCP 工具**，为外部 AI 编程与科研助手补齐本地正文表格检索、在线发现、浏览器机构全文入库，以及临床试验与监管数据库查询能力。MCP 服务与桌面端共用同一本地数据库与后台守护进程。
+
+### 配置示例
+
+将以下配置添加到 Claude Code、Cursor、Codex 或其他支持 stdio MCP 的客户端配置中（将 `command` 替换为本机 `citemine` 可执行文件的绝对路径，独立 CLI 发布包中已包含；若需连接远程自托管 CiteMine 实例，可在 `env` 中追加 `CITEMINE_URL` 与 `CITEMINE_AUTH_TOKEN`）：
+
+```json
+{
+  "mcpServers": {
+    "citemine": {
+      "command": "/绝对路径/至/citemine",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+配置完成后重启或重连 MCP 客户端，即可直接下达跨文献与监管核对指令，例如：
+
+- 「用 CiteMine 检索我本地论文库里关于口服 PROTAC 生物利用度的正文段落与表格数据，并标出页码与出处。」
+- 「核对 Vepdegestrant 在 ClinicalTrials.gov 的 3 期试验详情与 FDA 官方说明书关键信息。」
+- 「在线搜索近三年 Li₆PS₅Cl 致密化临界电流密度的论文，通过已配对浏览器扩展获取全文入库后整理对比表。」
+
+全部 21 个工具分组如下：
+
+| 类别 | 工具列表 | 用途 |
+| :--- | :--- | :--- |
+| **本地库检索与阅读** | `search_library`、`read_paper`、`get_paper_details`、`get_corpus_overview`、`list_papers` | 在本地已索引的全文和表格中做段落级检索、精读指定章节或查看库概览 |
+| **论文库管理** | `list_libraries`、`create_library`、`add_to_library`、`remove_paper` | 创建论文库标签、归类或移除论文 |
+| **在线发现与入库** | `search_online`、`get_references`、`ingest_papers` | 搜索外部学术源、追查参考文献与施引文献并下载解析入库 |
+| **浏览器校园网连接** | `browser_download`、`browser_download_status` | 通过已配对的浏览器扩展获取付费全文并查询入库进度 |
+| **临床、监管与专业数据库** | `search_clinical_trials`、`get_trial_details`、`get_drug_label`、`get_drug_safety`、`database_guide`、`search_database`、`get_database_record` | 查询 ClinicalTrials.gov、FDA 说明书、FAERS 不良事件及全部 17 个专业数据库 |
+
+**确认结果**：在 Claude Code、Cursor 或 Codex 中提问「列出我 CiteMine 里的论文库」，若助手成功调用 `list_libraries` 并返回本机已有的库名，即说明 MCP 连接已正常建立。
+
+## 内置学术与专业数据源总览（24 个）
+
+| 类别 | 支持的数据源 |
+| :--- | :--- |
+| **学术文献（7）** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
+| **临床试验登记（4）** | ClinicalTrials.gov · 欧盟 CTIS · EU CTR · 日本 jRCT |
+| **药品监管（6）** | openFDA（药品说明书 SPL 与 FAERS）· Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm |
+| **分子与组学（7）** | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |

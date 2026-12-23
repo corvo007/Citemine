@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git stash*)",
+      "Bash(git checkout *)",
+      "Bash(git checkout)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean *)",
+      "Bash(git rm --cached *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/block-git-destructive.sh"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {}
+}
