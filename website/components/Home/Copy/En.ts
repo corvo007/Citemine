@@ -178,7 +178,7 @@ export const en: HomeCopy = {
       "Native installers for macOS Apple Silicon (.dmg), Windows 10/11 x64 (.exe), and Linux x64 (.AppImage).",
     steps: ["Install the app", "Add one API key", "Verify your first citation"],
     cliHeading: "CLI, Docker & MCP",
-    cliHint: "Run as a standalone daemon or Docker container, or plug all 21 MCP tools directly into Claude Code, Cursor, and Codex.",
+    cliHint: "Download the standalone CLI binary from Releases or deploy with Docker on a server or NAS; all 21 built-in MCP tools also connect to Claude Code, Cursor, and Codex.",
     cliCommand: "./citemine serve --daemon",
     copyLabel: "Copy command",
     copiedLabel: "Copied",

@@ -23,4 +23,5 @@ yarn-error.log*
 # others
 .env*.local
 .vercel
+.edgeone
 next-env.d.ts

@@ -172,7 +172,7 @@ export const zh: HomeCopy = {
     desktopPlatforms: "提供 macOS Apple Silicon (.dmg)、Windows 10 / 11 x64 (.exe) 与 Linux x64 (.AppImage) 原生安装包，安装即用。",
     steps: ["下载并安装", "填入 API Key", "完成首次溯源检索"],
     cliHeading: "命令行、Docker 与 MCP",
-    cliHint: "支持独立守护进程与 Docker 容器部署，或将 21 个 MCP 工具直接接入 Claude Code、Cursor 与 Codex。",
+    cliHint: "从 Releases 下载独立命令行发布包，或通过 Docker 部署至服务器与 NAS；21 个内置 MCP 工具可同步接入 Claude Code、Cursor 与 Codex。",
     cliCommand: "./citemine serve --daemon",
     copyLabel: "复制命令",
     copiedLabel: "已复制",
