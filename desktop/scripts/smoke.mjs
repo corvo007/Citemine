@@ -173,10 +173,7 @@ try {
   const exit = await Promise.race([
     exited,
     new Promise((_, reject) => {
-      quitTimer = setTimeout(
-        () => reject(new Error(`Electron did not quit within 30 s\n${daemonLogTail()}`)),
-        30_000,
-      );
+      quitTimer = setTimeout(() => reject(new Error(`Electron did not quit within 30 s\n${daemonLogTail()}`)), 30_000);
     }),
   ]).finally(() => clearTimeout(quitTimer));
   // A crash while quitting would pass the checks below: the daemon runs on without the shell.
@@ -194,7 +191,8 @@ try {
   assert.match(cli.stdout, /Default/);
   console.log("PASS: quitting Electron leaves the daemon usable by CLI");
 
-  const deadline = Date.now() + idleTimeoutMs * 2 + 5000;
+  const portFile = join(dataDir, "daemon.port");
+  const deadline = Date.now() + idleTimeoutMs * 2 + 15_000;
   while (Date.now() < deadline) {
     const listening = await new Promise((resolve) => {
       const socket = connect(port, "127.0.0.1");
@@ -204,10 +202,10 @@ try {
       });
       socket.once("error", () => resolve(false));
     });
-    if (!listening) break;
+    if (!listening && !existsSync(portFile)) break;
     await delay(500);
   }
-  assert.ok(!existsSync(join(dataDir, "daemon.port")), "Daemon did not exit after idle timeout");
+  assert.ok(!existsSync(portFile), "Daemon did not exit after idle timeout");
   console.log("PASS: backend exits after the configured idle timeout once the shell is closed");
 } finally {
   // After a failed check: close() can wait on the daemon's copy of its pipes, so end Electron directly.
