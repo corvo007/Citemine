@@ -13,6 +13,7 @@ The CLI, MCP, and Docker deployments read their configuration from environment v
 | `CITEMINE_MODELS_DIR` | `models` inside the data directory | Directory of the local PDF parsing models. It is read but never written, so an offline host can mount models prepared in advance. Same as `serve --models-dir`. |
 | `HF_ENDPOINT` | `https://huggingface.co`, then `https://hf-mirror.com` | Download address for the local models; set it to use another mirror. |
 | `CITEMINE_INSTALL_DIR` | Depends on the operating system | Directory for installation-level state, including the location of the chosen data directory and MCP configuration backups. Use it to run separate instances on one computer. |
+| `CITEMINE_PLUGINS_DIR` | `plugins` inside the installation directory; `/data/plugins` in the Docker image | Directory holding runtime Provider plugins and their enablement state (`state.json`), independent of data-directory switches. |
 
 ## Server and connection
 
@@ -47,6 +48,7 @@ The CLI, MCP, and Docker deployments read their configuration from environment v
 | --- | --- | --- |
 | `CITEMINE_FORCE_CPU` | Not set; `1` in the Docker image | Set to `1` to run local PDF parsing on the CPU only. |
 | `CITEMINE_IN_CONTAINER` | Detected automatically; `1` in the Docker image | Marks the server as running in a container, which turns off features that only apply to a local installation, such as one-click MCP setup. Set it to `1` in container environments other than Docker. |
+| `CITEMINE_SAFE_MODE` | Not set | Set to `1` to start without executing third-party runtime Provider plugins while keeping **Settings → Plugins** available to inspect or uninstall broken plugins. |
 | `CITEMINE_RESET_SETTINGS` | Not set | If saved settings can no longer be read and the server refuses to start, start once with `1` to restore the defaults. API keys are cleared; presets are kept. |
 | `LOG_LEVEL` | `info` in the foreground, `warn` in the background | Terminal log level: `debug`, `info`, `warn`, `error`, or `silent`. The log file always records everything. |
 | `TRACE` | Not set | Set to `1` to write step-by-step timings of each search and Deep Research run to `traces/` in the data directory, for diagnosing slow runs. Same as `serve --trace`. |

@@ -1,0 +1,197 @@
+---
+title: Provider plugins
+description: Import, manage, and build custom search sources, downloaders, full-text extractors, online OCR services, and domain databases without restarting CiteMine.
+---
+
+Beyond the 24 built-in academic and domain sources, CiteMine loads runtime Provider plugins for internal repositories, licensed database APIs, custom PDF resolvers, and external online OCR services. Installing, toggling, hot-updating, or uninstalling a plugin takes effect immediately at runtime without interrupting active searches or Deep Research runs.
+
+## Install and manage plugins
+
+### Prerequisites
+
+- **CiteMine v1.0.0 or later**.
+- A plugin `.zip` archive, or an unpacked plugin folder containing `manifest.json` and `main.cjs`.
+
+### Import and enable a plugin
+
+<Steps>
+  <Step>
+    Open CiteMine **Settings → Plugins**.
+  </Step>
+  <Step>
+    Click **Import .zip** (or drag and drop the `.zip` archive onto the drop zone). To load an unpacked directory instead, click **Open plugins folder**, place `<plugin-id>/` inside it, and click **Refresh**.
+  </Step>
+  <Step>
+    Enable the contributed source in its corresponding settings section:
+    - **Search, References, PDF Source, Download, FullText**: open **Settings → Online Search**, enter any required credentials or endpoints, enable the source, and click **Save**.
+    - **Online OCR**: open **Settings → Ingestion & extraction**, fill in the service fields, enable the provider, and click **Save**.
+    - **Domain DB**: active domain database plugins register into the catalog automatically and become immediately callable from Deep Research, `citemine domain` on the CLI, and MCP (`database_guide`, `search_database`, `get_database_record`).
+  </Step>
+  <Step>
+    **Confirm it works**: return to **Settings → Plugins** and verify the plugin card shows **Active** alongside its **Contributed providers** badges. Run **Settings → Health Check** (or start an online Quick Search) to verify responses from the new source.
+  </Step>
+</Steps>
+
+### Lifecycle and safe mode
+
+- **Disabling preserves configuration**: unchecking **Enable** on a plugin card immediately removes its providers from the active pipeline while keeping saved API keys, toggles, and ordering intact in local settings for when you re-enable it.
+- **Hot-reload with rollback protection**: dropping an updated `.zip` or clicking **Reload** on a card swaps in the new build without restarting CiteMine. In-flight requests drain cleanly; if the new version fails validation or activation, the running generation stays active.
+- **Safe mode troubleshooting**: if a third-party plugin misbehaves, start CiteMine with `CITEMINE_SAFE_MODE=1`. Safe mode pauses all third-party plugin execution while keeping **Settings → Plugins** available to inspect errors or click **Uninstall**.
+
+## Build a Provider plugin
+
+A plugin ships as a single CommonJS bundle (`main.cjs`) paired with `manifest.json`. At runtime, the host injects the virtual `@citemine/plugin-sdk` and `zod` modules; plugins do not bundle either package and have no direct access to the host database or local filesystem.
+
+### Prerequisites
+
+- **Node.js 22+** and a bundler such as `esbuild`.
+
+### Package layout and manifest
+
+The plugin folder name must match `id` in `manifest.json`. IDs use lowercase letters, digits, hyphens, or underscores (`/^[a-z0-9][a-z0-9_-]{0,63}$/`) and cannot collide with built-in provider IDs:
+
+```text
+inst-repo/
+├── manifest.json
+└── main.cjs
+```
+
+`manifest.json` declares the plugin metadata and target host API version:
+
+```json
+{
+  "id": "inst-repo",
+  "name": "Institutional Repository",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "Search internal preprints and technical reports.",
+  "author": "Lab Informatics",
+  "main": "main.cjs"
+}
+```
+
+### Seven extensible provider categories
+
+Inside `definePlugin(async (ctx) => { ... })`, a plugin can register one or multiple provider types:
+
+| Registration method | Category | Purpose |
+| :--- | :--- | :--- |
+| `ctx.registerSearch(spec)` | Search | Execute query plans and return normalized literature records (`NormalizedPaper[]`) |
+| `ctx.registerReference(spec)` | References | Fetch per-paper bibliographies and batch co-citation graphs (shares credentials only with a same-ID search provider from the same plugin) |
+| `ctx.registerPdfSource(spec)` | PDF Source | Resolve candidate PDF URLs from a DOI (optionally scoped via `.meta({ publishers })`) |
+| `ctx.registerDownload(spec)` | Download | Fetch PDF bytes; the host verifies `%PDF-` headers, rejects HTML challenge pages, and writes atomically |
+| `ctx.registerFullText(spec)` | FullText | Match publisher domains or DOI prefixes and extract structured article sections from XML, HTML, or JSON APIs |
+| `ctx.registerOcr(spec)` | Online OCR | Send PDF bytes to a remote HTTP parsing endpoint and return text and table regions (local layout and table models always run natively) |
+| `ctx.registerDomainDatabase(spec)` | Domain DB | Contribute a clinical, regulatory, or scientific database (`guide`, `search`, `read`) to Deep Research, CLI, and MCP |
+
+### Settings schema and credential metadata
+
+Plugins declare their configuration with a flat `zod` object schema, which CiteMine renders automatically in **Settings**:
+
+- **Display name**: attach `.meta({ title: "Display Name" })` to the root `z.object({ ... })`.
+- **Required credentials & redaction**: annotate string credential fields with `.meta({ label: "API Key", secret: true, required: true })`. Fields marked `secret: true` can be preserved across preset switches and are redacted from exported diagnostic logs; fields marked `required: true` automatically switch the provider off when left empty during a settings reset or preset switch.
+- **Networking & cancellation**: make HTTP calls via `ctx.http.fetch(url, { signal })` (or `ctx.createHttpSession()` when isolated cookies are needed) so global proxy and custom CA settings apply automatically, and forward `signal` to every async operation.
+
+### Minimal working example
+
+The example below registers an `inst_repo` search source with configurable endpoint and API key fields:
+
+```ts
+import { definePlugin, z } from "@citemine/plugin-sdk";
+
+const instRepoSchema = z
+  .object({
+    provider: z.literal("inst_repo"),
+    enabled: z.boolean().default(false),
+    endpoint: z.string().url().default("https://repo.example.edu/api/search").meta({
+      label: "API Endpoint",
+    }),
+    apiKey: z.string().default("").meta({
+      label: "API Key",
+      secret: true,
+      required: true,
+    }),
+  })
+  .meta({ title: "Institutional Repository" });
+
+const RecordSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1),
+  authors: z.array(z.string()).default([]),
+  year: z.number().int().optional(),
+  doi: z.string().optional(),
+  abstract: z.string().optional(),
+  pdfUrl: z.string().url().optional(),
+});
+
+const ResponseSchema = z.object({
+  items: z.array(RecordSchema).default([]),
+});
+
+export default definePlugin((ctx) => {
+  ctx.registerSearch({
+    schema: instRepoSchema,
+    adapter: {
+      async search(config, _plan, plainQuery, limit, signal) {
+        const url = new URL(config.endpoint);
+        url.searchParams.set("q", plainQuery);
+        url.searchParams.set("limit", String(limit));
+
+        const res = await ctx.utils.withRetry(
+          async () => {
+            const r = await ctx.http.fetch(url.toString(), {
+              headers: { Authorization: `Bearer ${config.apiKey}` },
+              signal,
+            });
+            if (r.status === 429) {
+              throw new ctx.utils.errors.RateLimitError("inst_repo rate limited");
+            }
+            if (r.status >= 400) {
+              throw new ctx.utils.errors.ProviderError(`inst_repo HTTP ${r.status}`);
+            }
+            return r.json();
+          },
+          { retries: 2, shouldRetry: (err) => !(err instanceof DOMException && err.name === "AbortError") },
+        );
+
+        const parsed = ResponseSchema.parse(res);
+        return parsed.items.map((item) => ({
+          externalId: `inst_repo:${item.id}`,
+          source: "inst_repo",
+          title: ctx.utils.plainMetadataText(item.title),
+          authors: item.authors,
+          year: item.year,
+          doi: item.doi,
+          abstract: item.abstract != null ? ctx.utils.cleanAbstractText(item.abstract) : undefined,
+          pdfUrl: item.pdfUrl,
+        }));
+      },
+    },
+  });
+});
+```
+
+### Bundle and test locally
+
+<Steps>
+  <Step>
+    Bundle your entry point to `main.cjs` with `esbuild`, marking `@citemine/plugin-sdk` and `zod` as externals:
+
+    ```bash
+    npx esbuild src/index.ts \
+      --bundle \
+      --platform=node \
+      --format=cjs \
+      --external:@citemine/plugin-sdk \
+      --external:zod \
+      --outfile=dist/inst-repo/main.cjs
+    cp manifest.json dist/inst-repo/manifest.json
+    ```
+  </Step>
+  <Step>
+    During development, symlink `dist/inst-repo` into your local plugins directory (shown at the top of **Settings → Plugins**) and click **Refresh**. For distribution, zip the `inst-repo/` folder into `inst-repo.zip`.
+  </Step>
+  <Step>
+    **Confirm it works**: verify the card in **Settings → Plugins** displays both **Dev Link** and **Active**, then open **Settings → Online Search → Search sources** to inspect the rendered **Institutional Repository** entry with its `API Endpoint` and `API Key` fields. After rebuilding, click **Reload** on the card to test changes immediately.
+  </Step>
+</Steps>

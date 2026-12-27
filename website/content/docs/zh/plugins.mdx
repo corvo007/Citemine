@@ -1,0 +1,197 @@
+---
+title: Provider 插件
+description: 在不重启服务的前提下导入、管理与开发自定义检索源、下载器、全文提取、在线 OCR 与领域数据库插件。
+---
+
+除内置的 24 个学术与专业数据源外，CiteMine 支持通过运行时 Provider 插件接入机构自建库、商业数据库接口、自定义 PDF 来源或外部在线 OCR 服务。插件的安装、启停、热更新与卸载均在运行时即时生效，不会中断正在执行的检索或 Deep Research 任务。
+
+## 安装与管理插件
+
+### 前提条件
+
+- 运行 **CiteMine v1.0.0 或更新版本**。
+- 已准备插件 `.zip` 压缩包，或包含 `manifest.json` 与 `main.cjs` 的插件目录。
+
+### 导入与启用步骤
+
+<Steps>
+  <Step>
+    打开 CiteMine **设置 → 插件**。
+  </Step>
+  <Step>
+    点击 **导入 .zip 插件**（或将 `.zip` 压缩包直接拖入上传区）完成安装；若使用本地解压目录，可点击 **打开插件目录**，将 `<插件 ID>/` 文件夹放入该目录后点击 **手动刷新**。
+  </Step>
+  <Step>
+    按插件注册的能力类别启用对应数据源：
+    - **搜索源、参考文献、PDF 来源、下载器、全文提取**：前往 **设置 → 在线检索**，在对应列表中填写所需密钥或参数，勾选启用并点击 **保存**。
+    - **在线 OCR**：前往 **设置 → 入库与提取**，配置服务参数后切换启用并点击 **保存**。
+    - **领域库**：插件激活后自动加入领域数据库目录，Deep Research、命令行 `citemine domain` 与 MCP 工具（`database_guide`、`search_database`、`get_database_record`）可立即调用。
+  </Step>
+  <Step>
+    **确认结果**：返回 **设置 → 插件**，确认插件卡片状态为 **运行中** 并列出 **已注册能力**；随后前往 **设置 → 健康检查** 点击 **运行**（或发起一次在线快搜），核对新增数据源响应正常。
+  </Step>
+</Steps>
+
+### 日常维护与安全模式
+
+- **停用与配置保留**：取消勾选插件卡片上的 **启用** 会立即将该插件从检索与入库管线中移除；已填写的 API Key、开关与排序位置均保留在本地设置中，重新启用后自动恢复。
+- **热更新与回滚保护**：拖入新版同名 `.zip` 或点击单张卡片的 **重载**，即可在不重启服务的前提下切换至新版本。在途请求会自然排空；若新版本入口校验或激活失败，当前运行中的旧版本保持有效。
+- **安全模式排障**：若第三方插件导致异常，可在启动前设置环境变量 `CITEMINE_SAFE_MODE=1`。安全模式下所有第三方插件暂停执行，您仍可在 **设置 → 插件** 中查看状态或点击 **卸载**。
+
+## 开发 Provider 插件
+
+插件以单文件 CommonJS 包（`main.cjs`）加清单文件（`manifest.json`）分发。宿主在运行时注入虚拟模块 `@citemine/plugin-sdk` 与 `zod`，插件无需自行打包这两项依赖，亦不直接访问宿主数据库或本地文件系统。
+
+### 前提条件
+
+- 本机安装 **Node.js 22+** 与打包工具（如 `esbuild`）。
+
+### 目录结构与清单规范
+
+每个插件目录名须与 `manifest.json` 中的 `id` 完全一致，且 `id` 仅使用小写字母、数字、连字符或下划线（`/^[a-z0-9][a-z0-9_-]{0,63}$/`），不得与内置数据源重名：
+
+```text
+inst-repo/
+├── manifest.json
+└── main.cjs
+```
+
+`manifest.json` 字段定义如下：
+
+```json
+{
+  "id": "inst-repo",
+  "name": "Institutional Repository",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "Search internal preprints and technical reports.",
+  "author": "Lab Informatics",
+  "main": "main.cjs"
+}
+```
+
+### 支持的 7 类扩展接口
+
+在 `definePlugin(async (ctx) => { ... })` 的激活函数中，单个插件可按需注册一类或多类能力：
+
+| 注册方法 | 能力类别 | 用途说明 |
+| :--- | :--- | :--- |
+| `ctx.registerSearch(spec)` | 搜索源 | 按查询计划检索文献元数据并返回标准 `NormalizedPaper[]` |
+| `ctx.registerReference(spec)` | 参考文献 | 查询单篇参考文献列表与批量共被引关系（仅与同一插件注册的同名搜索源共享密钥） |
+| `ctx.registerPdfSource(spec)` | PDF 来源 | 根据 DOI 解析可下载的全文 PDF 地址列表（可通过 `.meta({ publishers })` 限定适用出版商前缀） |
+| `ctx.registerDownload(spec)` | 下载器 | 下载 PDF 字节流；宿主自动校验 `%PDF-` 文件头、拦截 HTML 验证页并完成原子落盘 |
+| `ctx.registerFullText(spec)` | 全文提取 | 按域名或 DOI 前缀规则从出版商结构化接口（XML / HTML / JSON）提取章节全文 |
+| `ctx.registerOcr(spec)` | 在线 OCR | 将 PDF 字节流发送至外部 HTTP 解析服务并返回文本与表格区域（本地版面与表格模型仍由内置引擎运行） |
+| `ctx.registerDomainDatabase(spec)` | 领域库 | 注册临床、监管或分子数据库（含检索指南 `guide`、`search` 与 `read`），自动接入 Deep Research 与 MCP |
+
+### 配置表单与密钥声明
+
+插件通过 `zod` 对象 Schema 声明自身配置项，设置页会自动渲染对应表单控件，无需编写前端代码：
+
+- **数据源显示名称**：在顶层 `z.object({ ... })` 上调用 `.meta({ title: "显示名称" })`。
+- **必填凭证与脱敏保护**：在字符串字段上标记 `.meta({ label: "API Key", secret: true, required: true })`。标记 `secret: true` 的字段在应用预设时可保留原值，并在导出诊断日志时自动脱敏；标记 `required: true` 的字段为空时，系统会在重置设置或切换预设时自动关闭该源。
+- **网络与取消信号**：使用宿主提供的 `ctx.http.fetch(url, { signal })`（或需要独立 Cookie 会话时调用 `ctx.createHttpSession()`）发起请求，遵守全局代理与自定义 CA 证书配置，并将入参 `signal` 透传至所有异步调用。
+
+### 最小可运行示例
+
+以下示例注册一个带 API Key 配置的自定义文献搜索源 `inst_repo`：
+
+```ts
+import { definePlugin, z } from "@citemine/plugin-sdk";
+
+const instRepoSchema = z
+  .object({
+    provider: z.literal("inst_repo"),
+    enabled: z.boolean().default(false),
+    endpoint: z.string().url().default("https://repo.example.edu/api/search").meta({
+      label: "API Endpoint",
+    }),
+    apiKey: z.string().default("").meta({
+      label: "API Key",
+      secret: true,
+      required: true,
+    }),
+  })
+  .meta({ title: "Institutional Repository" });
+
+const RecordSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1),
+  authors: z.array(z.string()).default([]),
+  year: z.number().int().optional(),
+  doi: z.string().optional(),
+  abstract: z.string().optional(),
+  pdfUrl: z.string().url().optional(),
+});
+
+const ResponseSchema = z.object({
+  items: z.array(RecordSchema).default([]),
+});
+
+export default definePlugin((ctx) => {
+  ctx.registerSearch({
+    schema: instRepoSchema,
+    adapter: {
+      async search(config, _plan, plainQuery, limit, signal) {
+        const url = new URL(config.endpoint);
+        url.searchParams.set("q", plainQuery);
+        url.searchParams.set("limit", String(limit));
+
+        const res = await ctx.utils.withRetry(
+          async () => {
+            const r = await ctx.http.fetch(url.toString(), {
+              headers: { Authorization: `Bearer ${config.apiKey}` },
+              signal,
+            });
+            if (r.status === 429) {
+              throw new ctx.utils.errors.RateLimitError("inst_repo rate limited");
+            }
+            if (r.status >= 400) {
+              throw new ctx.utils.errors.ProviderError(`inst_repo HTTP ${r.status}`);
+            }
+            return r.json();
+          },
+          { retries: 2, shouldRetry: (err) => !(err instanceof DOMException && err.name === "AbortError") },
+        );
+
+        const parsed = ResponseSchema.parse(res);
+        return parsed.items.map((item) => ({
+          externalId: `inst_repo:${item.id}`,
+          source: "inst_repo",
+          title: ctx.utils.plainMetadataText(item.title),
+          authors: item.authors,
+          year: item.year,
+          doi: item.doi,
+          abstract: item.abstract != null ? ctx.utils.cleanAbstractText(item.abstract) : undefined,
+          pdfUrl: item.pdfUrl,
+        }));
+      },
+    },
+  });
+});
+```
+
+### 打包与本地联调
+
+<Steps>
+  <Step>
+    使用 `esbuild` 将入口打包为 `main.cjs`，并将 `@citemine/plugin-sdk` 与 `zod` 设为外部依赖：
+
+    ```bash
+    npx esbuild src/index.ts \
+      --bundle \
+      --platform=node \
+      --format=cjs \
+      --external:@citemine/plugin-sdk \
+      --external:zod \
+      --outfile=dist/inst-repo/main.cjs
+    cp manifest.json dist/inst-repo/manifest.json
+    ```
+  </Step>
+  <Step>
+    在本地开发期间，可将构建产物目录以软链接（symlink）形式链入 CiteMine 插件目录（路径见 **设置 → 插件** 顶部的 **插件目录**），随后点击 **手动刷新**；分发给他人时，将 `inst-repo/` 目录打包为 `inst-repo.zip` 即可。
+  </Step>
+  <Step>
+    **确认结果**：在 **设置 → 插件** 中，该插件卡片显示 **开发软链** 与 **运行中** 标签；打开 **设置 → 在线检索 → 搜索源**，可看到 **Institutional Repository** 及其 `API Endpoint`、`API Key` 配置项。每次重新编译后点击卡片上的 **重载** 即可验证最新代码。
+  </Step>
+</Steps>

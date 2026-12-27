@@ -13,6 +13,7 @@ description: 通过环境变量配置命令行、MCP 与 Docker 部署，包括�
 | `CITEMINE_MODELS_DIR` | 数据目录下的 `models` | 本地 PDF 解析模型所在目录，只读取、不写入，适用于离线主机挂载预先准备的模型。等同于 `serve --models-dir`。 |
 | `HF_ENDPOINT` | 依次使用 `https://huggingface.co` 与 `https://hf-mirror.com` | 本地模型的下载地址，可改为其他镜像。 |
 | `CITEMINE_INSTALL_DIR` | 随操作系统而定 | 保存安装级状态的目录，包括所选数据目录的位置与 MCP 配置备份。在同一台电脑上运行相互独立的实例时使用。 |
+| `CITEMINE_PLUGINS_DIR` | 安装目录下的 `plugins`，Docker 镜像中为 `/data/plugins` | 运行时 Provider 插件及启停状态（`state.json`）所在目录，不随数据目录切换而变动。 |
 
 ## 服务与连接
 
@@ -47,6 +48,7 @@ description: 通过环境变量配置命令行、MCP 与 Docker 部署，包括�
 | --- | --- | --- |
 | `CITEMINE_FORCE_CPU` | 未设置，Docker 镜像中为 `1` | 设为 `1` 时，本地 PDF 解析只使用 CPU。 |
 | `CITEMINE_IN_CONTAINER` | 自动检测，Docker 镜像中为 `1` | 声明服务运行在容器内，MCP 一键配置等仅适用于本机安装的功能随之停用。在 Docker 之外的容器环境中运行时设为 `1`。 |
+| `CITEMINE_SAFE_MODE` | 未设置 | 设为 `1` 时暂停加载所有第三方运行时 Provider 插件；**设置 → 插件** 仍可打开，便于排查故障或卸载异常插件。 |
 | `CITEMINE_RESET_SETTINGS` | 未设置 | 已保存的设置无法读取、服务因此拒绝启动时，设为 `1` 启动一次即恢复默认设置。API Key 会被清除，预设保留。 |
 | `LOG_LEVEL` | 前台 `info`，后台 `warn` | 终端输出的日志级别，可选 `debug`、`info`、`warn`、`error` 与 `silent`。日志文件始终完整记录。 |
 | `TRACE` | 未设置 | 设为 `1` 时，将每次检索与 Deep Research 的分步耗时写入数据目录下的 `traces/`，用于排查性能问题。等同于 `serve --trace`。 |
