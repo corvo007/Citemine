@@ -7,31 +7,25 @@ User-facing release notes and notable fixes. Download the latest installers from
 
 ## v1.0.0 · December 2026 (Initial Stable Release)
 
-- **Zero-restart Runtime Provider Plugins**: Added **Settings → Plugins** and `@citemine/plugin-sdk` (`apiVersion: "1.0"`), allowing custom search sources, reference sources, PDF resolvers, downloaders, full-text extractors, online OCR services, and domain databases to be imported from `.zip` archives or local directories without restarting CiteMine or interrupting active runs.
-- **Hot-reload, credential preservation & safe mode**: Added per-plugin hot-reload with rollback protection, automatic preservation of saved settings and secrets while plugins are disabled or unloaded, `CITEMINE_SAFE_MODE=1` startup recovery, and `CITEMINE_PLUGINS_DIR`.
-- **v1.0.0 cross-platform releases**: Published official `v1.0.0` desktop installers for macOS Apple Silicon (`.dmg`), Windows x64 (`.exe`), and Linux x64 (`.AppImage`), standalone CLI archives, and in-app update checks.
-
-## November 2026 · Public Release Preparation
-
 ### Desktop App & Onboarding
 
-- **Cross-platform desktop installers**: Native packages for macOS Apple Silicon (`.dmg`), Windows 10/11 x64 (`.exe` installer), and Linux x64 (`.AppImage`) with bundled local PDF layout and table recognition.
-- **Launch screen & localized native menus**: Shows an immediate system-themed loading window during first-launch initialization; native menus follow the UI language live, and shortcut hints adapt to `⌘K` or `Ctrl+K` per platform.
+- **Cross-platform desktop installers & standalone CLI**: Official packages for macOS Apple Silicon (`.dmg`), Windows 10/11 x64 (`.exe` installer), and Linux x64 (`.AppImage`), plus standalone CLI archives, on-demand local PDF layout and table model setup, and in-app update checks.
+- **Launch screen & localized native menus**: Displays a system-themed loading window during initial startup; native menus follow the UI language live, and shortcut hints adapt to `⌘K` or `Ctrl+K` per platform.
 - **Onboarding API key check & SiliconFlow site selector**: Choose between SiliconFlow China (`siliconflow.cn`) and International (`siliconflow.com`), validate keys before saving, and open the key-creation page directly.
-- **Backend crash recovery & diagnostics**: One-click **Restart backend** in the desktop app when the local service stops unexpectedly, with exit details shown after restart; runs interrupted by a backend restart are clearly marked **Interrupted** rather than **Cancelled**.
-- **UI copy polish**: Refined Chinese and English interface copy across errors, settings, search, Deep Research, library, and Zotero dialogs.
+- **Backend crash recovery & diagnostics**: One-click **Restart backend** in the desktop app when the local service stops unexpectedly, with exit details shown after restart; runs interrupted by a service restart are marked **Interrupted**.
+- **UI copy polish**: Unified Chinese and English interface copy across errors, settings, search, Deep Research, library, and Zotero dialogs.
 
 ### Retrieval, Deep Research & Domain Databases
 
-- **Deep Research diagrams, methodology Boxes & research notes**: Reviews now embed mechanism and quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes alongside full stage research notes, section Writing notes, and per-item peer-review revision trails.
+- **Deep Research diagrams, methodology Boxes & research notes**: Reviews embed mechanism and quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes alongside stage research notes, section Writing notes, and per-item peer-review revision trails.
 - **Evidence-only mode & discourse filters**: Skip AI synthesis to browse ranked passages and tables directly, inspect question dimensions, and filter by **Research gap**, **Limitation**, and **Future work**.
-- **Expanded clinical, regulatory & molecular sources**: Built-in support for 17 domain databases including ClinicalTrials.gov, EU CTIS / EU CTR, Japan jRCT, FDA SPL labels, openFDA FAERS, EMA, PMDA, PubChem, ChEMBL, UniProt, and Open Targets, rendered as structured evidence snapshots.
-- **Full table context**: Evidence extracted from tables preserves complete headers alongside matching data rows for rapid verification.
+- **Clinical, regulatory & molecular sources**: Built-in support for 17 domain databases including ClinicalTrials.gov, EU CTIS / EU CTR, Japan jRCT, FDA SPL labels, openFDA FAERS, EMA, PMDA, PubChem, ChEMBL, UniProt, and Open Targets, rendered as structured evidence cards.
+- **Full table context**: Evidence extracted from tables preserves complete headers alongside matching data rows for direct numeric verification.
 
-### Integrations & Stability Fixes
+### Plugins, Integrations & Stability
 
-- **21 standard MCP tools**: Exposes local body-text and table retrieval, online discovery, institutional browser ingestion, and 17 clinical/regulatory/molecular databases directly to Claude Code, Cursor, and Codex.
-
-- **Windows non-ASCII paths & first extraction**: Fixed local extraction initialization under non-ASCII Windows paths and resolved a first-PDF extraction crash in packaged Windows builds.
-- **Campus browser connector**: Configurable institutional EZproxy hostnames (including self-hosted ports), concurrent acquisition tasks, and background save feedback after the popup closes.
+- **Zero-restart Runtime Provider Plugins**: Added **Settings → Plugins** and `@citemine/plugin-sdk` (`apiVersion: "1.0"`), allowing custom search sources, reference sources, PDF resolvers, downloaders, full-text extractors, online OCR services, and domain databases to be loaded from `.zip` archives or local directories without restarting CiteMine or interrupting active runs; includes hot-reload rollback protection, saved credential preservation while disabled, `CITEMINE_SAFE_MODE=1` startup recovery, and `CITEMINE_PLUGINS_DIR`.
+- **21 standard MCP tools**: Exposes local body-text and table retrieval, online discovery, institutional browser ingestion, and 17 clinical, regulatory, and molecular databases to Claude Code, Cursor, and Codex, with one-click local assistant configuration.
+- **Campus browser connector**: Configurable institutional EZproxy hostnames (including self-hosted ports), concurrent acquisition tasks, and background save tracking after the popup closes.
 - **Zotero sync & write-back**: Incremental collection sync, collection-change warnings, and one-click reference write-back via Debug Bridge.
+- **Windows non-ASCII paths & extraction stability**: Fixed local extraction initialization under non-ASCII Windows paths and resolved a first-PDF extraction crash in packaged Windows builds.
