@@ -1,0 +1,132 @@
+---
+title: 开始使用
+description: 安装桌面版、配置模型 API Key，完成首次可溯源至原文的文献检索。
+---
+
+三分钟完成桌面版安装与初始配置，即便本地尚无任何 PDF，也能立即跑通第一次可点击回溯原文段落与表头的检索。
+
+## 前提条件
+
+| 平台 | 安装包 | 架构要求 | 本地加速 |
+| :--- | :--- | :--- | :--- |
+| **macOS** | `.dmg` | Apple Silicon（M 系列芯片，暂不支持 Intel） | CoreML / Metal |
+| **Windows** | `.exe`（安装向导） | Windows 10 / 11 x64 | DirectML |
+| **Linux** | `.AppImage` | x64（如 Ubuntu 22.04+） | WebGPU（需显卡的 Vulkan 驱动）或 CPU |
+
+此外，您仅需准备 **一个模型服务的 API Key**。推荐使用 [SiliconFlow](https://cloud.siliconflow.cn)（国内版）或 [SiliconFlow Global](https://cloud.siliconflow.com)（国际版），单个密钥即可同时配置大模型（LLM）、向量（Embedding）与重排（Reranker）服务。
+
+## 三步完成第一次检索
+
+<Steps>
+  <Step>
+    ### 下载并安装桌面版 [#download]
+
+    <PlatformDownload lang="zh" />
+
+    由于开源构建暂未购买商业代码签名与公证，首次打开时系统会提示一次确认：
+
+    <Tabs items={["macOS", "Windows", "Linux"]}>
+      <Tab value="macOS">
+        1. 打开 `.dmg`，将 `CiteMine.app` 拖入 **应用程序（Applications）** 文件夹。
+        2. 双击打开一次，若系统提示「无法打开，因为无法验证开发者」，点击取消。
+        3. 打开 **系统设置 → 隐私与安全性**，滚动至底部点击 **仍要打开（Open Anyway）** 即可。
+      </Tab>
+      <Tab value="Windows">
+        1. 双击 `.exe` 安装向导。
+        2. 若 SmartScreen 弹出「Windows 已保护你的电脑」，点击 **更多信息（More info）**，再点击 **仍要运行（Run anyway）** 完成安装。
+        3. 安装完成后勾选 **运行 CiteMine** 即可启动。
+      </Tab>
+      <Tab value="Linux">
+        1. 为 `.AppImage` 添加可执行权限：右键属性勾选 **允许作为程序运行**，或在终端执行：
+           ```bash
+           chmod +x CiteMine-*.AppImage && ./CiteMine-*.AppImage
+           ```
+        2. 若双击无反应，通常是系统缺少 FUSE 运行库。Ubuntu 24.04 执行 `sudo apt install libfuse2t64`（Ubuntu 22.04 为 `sudo apt install libfuse2`）后重新打开。
+      </Tab>
+    </Tabs>
+
+    <Callout type="info" title="首次启动需要约 30 秒">
+      首次打开时，应用窗口会先显示「正在启动 CiteMine…」并在本机初始化 PDF 版面与表格识别组件，视硬件性能约需 15–40 秒；之后的每次启动通常只需 1–2 秒。
+    </Callout>
+  </Step>
+
+  <Step>
+    ### 在引导页配置 API Key
+
+    首次启动将自动进入「配置研究引擎」引导页：
+
+    1. 选择 **使用 SiliconFlow**（推荐，单密钥覆盖全部服务），或选择 **自定义 Provider** 接入 OpenAI 兼容或本机服务。
+    2. 若使用 SiliconFlow，请确认 **站点** 下拉选项与签发密钥的平台一致（`siliconflow.cn` 与 `siliconflow.com` 的账号及密钥互不通用）。
+    3. 粘贴 API Key 并点击 **保存配置**。CiteMine 将发送一次简短请求验证密钥有效性，验证通过后保存并进入主界面。
+
+    <Callout type="warn" title="验证失败怎么办？">
+      若提示「API Key 验证失败：服务拒绝了该密钥」，请检查密钥是否复制完整、首尾是否含多余空格，以及站点（国内版 / 国际版）是否选择正确。若仅因临时网络波动无法连通，引导页提供 **跳过验证并保存** 选项，进入主界面后可在 **设置 → 健康检查** 再次验证。
+    </Callout>
+
+    进入主界面后，随时可在 [模型与设置](/zh/docs/models-and-settings) 中切换为 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter 或本机 vLLM 等兼容服务。
+  </Step>
+
+  <Step>
+    ### 提出第一个问题并确认结果
+
+    1. 在左侧栏选择 **快搜**，将 **检索来源** 切换为 **在线**（空库亦可直接从公开学术源检索并自动入库）。
+    2. 输入您熟悉领域的具体问题，或直接复制以下任一示例试跑：
+       - **药学 / 生物医药**：`口服 PROTAC 的生物利用度一般有多高？ARV-110 和 ARV-471 的暴露数据如何？`
+       - **材料 / 理工**：`锂金属负极与硫化物固态电解质的界面改性对临界电流密度的影响`
+    3. 约 1 分钟内，右侧会先列出排序后的原文证据卡片，随后左侧流式生成带 `[1]`、`[2]` 上标的回答。
+    4. **确认结果**：点击回答中的任意数字上标，右侧证据栏自动高亮并滚动至对应原文段落，点击 **查看原文** 可核对页码、章节与完整表头，即表明检索、本机表格解析与溯源链路均已正常运行。
+  </Step>
+</Steps>
+
+## 其他运行方式（CLI / Docker）
+
+桌面应用之外，同一个后端也支持无图形界面的命令行、MCP 与 Docker 部署，适合实验室服务器、NAS 或终端工作流。可用的配置项见[环境变量](/zh/docs/environment-variables)。
+
+<Tabs items={["命令行 / 独立发布包", "Docker（Linux amd64）"]}>
+  <Tab value="命令行 / 独立发布包">
+    从 Releases 下载独立 CLI 发布包（免安装 Node.js）：
+
+    ```bash
+    # 可选：通过环境变量一键配置 SiliconFlow 国内版 Key（也可启动后在网页设置中填写）
+    export CITEMINE_API_KEY=sk-...
+
+    # 后台启动守护进程，浏览器打开 http://127.0.0.1:3000
+    ./citemine serve --daemon
+    ```
+
+    也可以直接在终端发起查询：
+
+    ```bash
+    ./citemine search "口服 PROTAC 的生物利用度一般有多高？"
+    ./citemine dr "固态锂金属电池固体电解质与界面稳定化"
+    ```
+  </Tab>
+  <Tab value="Docker（Linux amd64）">
+    ```bash
+    git clone https://github.com/corvo007/Citemine.git
+    cd Citemine
+    CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
+    ```
+
+    启动后访问 `http://127.0.0.1:3000` 并在引导页填写 API Key，本地 PDF 解析模型（约 300 MB）同时在后台下载。文献库、索引与模型保存在 Docker 命名卷中，执行 `docker compose down` 不会丢失数据。
+
+    <Callout type="warn" title="远程访问请先配置 Token">
+      CiteMine 面向单用户场景，默认不开启鉴权。手动使用 `docker run` 时请绑定 `-p 127.0.0.1:3000:3000`，切勿直接暴露至公网。如需从其他设备访问，请先设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 开启 Token 鉴权，再经由 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露，并将对外域名写入 `CITEMINE_ALLOWED_HOSTS`；打开网页时将提示输入 Token。
+    </Callout>
+  </Tab>
+</Tabs>
+
+## 下一步
+
+<Cards>
+  <Card
+    title="快搜与核对证据"
+    description="了解混合检索、只列证据、语篇筛选、追问与 @ 引用论文。"
+    href="/zh/docs/quick-search"
+  />
+  <Card
+    title="接入校园网与 Zotero"
+    description="导入现有文献库，或配对浏览器扩展自动获取付费全文。"
+    href="/zh/docs/integrations"
+  />
+</Cards>

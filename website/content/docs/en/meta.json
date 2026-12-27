@@ -1,0 +1,19 @@
+{
+  "title": "Docs",
+  "pages": [
+    "---Overview---",
+    "index",
+    "getting-started",
+    "---Core Workflows---",
+    "quick-search",
+    "deep-research",
+    "library",
+    "---Configuration & Integrations---",
+    "models-and-settings",
+    "integrations",
+    "environment-variables",
+    "---Help---",
+    "troubleshooting",
+    "changelog"
+  ]
+}

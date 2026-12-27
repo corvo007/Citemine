@@ -1,0 +1,60 @@
+---
+title: Environment variables
+description: Configure the CLI, MCP, and Docker deployments with environment variables, from the data directory and port to remote access, provider keys, and troubleshooting.
+---
+
+The CLI, MCP, and Docker deployments read their configuration from environment variables. The CLI also loads a `.env` file from the current directory. MCP clients pass variables through the `env` block of their configuration, and Docker deployments list them under `environment` in `compose.yaml`. The desktop app offers the equivalent options in **Settings**.
+
+## Data and models
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CITEMINE_DATA_DIR` | The system app data directory; `/data` in the Docker image | Holds the library, indexes, settings, and logs. When set, the data directory chosen in the web UI is fixed to this value. Same as `serve --data-dir`. |
+| `CITEMINE_MODELS_DIR` | `models` inside the data directory | Directory of the local PDF parsing models. It is read but never written, so an offline host can mount models prepared in advance. Same as `serve --models-dir`. |
+| `HF_ENDPOINT` | `https://huggingface.co`, then `https://hf-mirror.com` | Download address for the local models; set it to use another mirror. |
+| `CITEMINE_INSTALL_DIR` | Depends on the operating system | Directory for installation-level state, including the location of the chosen data directory and MCP configuration backups. Use it to run separate instances on one computer. |
+
+## Server and connection
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CITEMINE_HOST` | `127.0.0.1`; `0.0.0.0` in the Docker image | Address the server listens on. |
+| `CITEMINE_PORT` | `3000` | Server port; the CLI and MCP look for the local server on it as well. A background server whose port is taken switches to a free one and records it, while a foreground `serve` keeps this port. Same as `serve --port`. |
+| `CITEMINE_IDLE_TIMEOUT` | `600000` (10 minutes) | Milliseconds without requests before a background server exits; `0` keeps it running. A foreground `serve` and Docker deployments never exit when idle. |
+| `CITEMINE_URL` | Not set | Address of a remote CiteMine server for the CLI and MCP; no local server is started. Must be an `http://` or `https://` address without credentials or query parameters. |
+
+## Remote access
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CITEMINE_AUTH_TOKEN` | Not set | Access token. When set, every API request must carry `Authorization: Bearer <token>`, and the web UI asks for it on first visit. The server and a CLI or MCP connecting to a remote server use the same variable. |
+| `CITEMINE_ALLOWED_HOSTS` | This computer only | Comma-separated external host names, for a reverse proxy or Tailscale Serve. `*` requires `CITEMINE_AUTH_TOKEN`; otherwise the server refuses to start. |
+| `CITEMINE_ALLOWED_ORIGINS` | Not set | Comma-separated origins allowed when the web UI is hosted separately. `*` also requires `CITEMINE_AUTH_TOKEN`. |
+| `VITE_API_BASE` | Same origin as the web UI | Default server address baked into a separately built web UI. |
+
+## Provider keys and Zotero
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CITEMINE_API_KEY` | Not set | SiliconFlow API key. Each start updates the SiliconFlow provider's key and points Embedding and Reranker at SiliconFlow. When the provider is first created, model roles that have no model yet receive defaults; later starts leave model choices unchanged. Same as `serve --api-key`. |
+| `CITEMINE_OPENFDA_API_KEY` | Not set | openFDA API key, which raises the request quota for drug label and adverse event queries. |
+| `CITEMINE_ZOTERO_URL` | Not set | Address of the Zotero desktop API. It is written to **Settings → Zotero** only when the value differs from the previous start, so later edits in Settings are kept. For Zotero on the same computer as Docker, use `http://host.docker.internal:23119`. |
+| `CITEMINE_BBT_TOKEN` | Not set | Zotero Debug Bridge token, applied to Settings in the same way as `CITEMINE_ZOTERO_URL`. `citemine zotero export` reads it too. |
+
+## Runtime and troubleshooting
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CITEMINE_FORCE_CPU` | Not set; `1` in the Docker image | Set to `1` to run local PDF parsing on the CPU only. |
+| `CITEMINE_IN_CONTAINER` | Detected automatically; `1` in the Docker image | Marks the server as running in a container, which turns off features that only apply to a local installation, such as one-click MCP setup. Set it to `1` in container environments other than Docker. |
+| `CITEMINE_RESET_SETTINGS` | Not set | If saved settings can no longer be read and the server refuses to start, start once with `1` to restore the defaults. API keys are cleared; presets are kept. |
+| `LOG_LEVEL` | `info` in the foreground, `warn` in the background | Terminal log level: `debug`, `info`, `warn`, `error`, or `silent`. The log file always records everything. |
+| `TRACE` | Not set | Set to `1` to write step-by-step timings of each search and Deep Research run to `traces/` in the data directory, for diagnosing slow runs. Same as `serve --trace`. |
+| `NODE_EXTRA_CA_CERTS` | Not set | Additional trusted CA certificates (a PEM file), for networks that intercept HTTPS with their own certificate. |
+| `CITEMINE_TELEMETRY_DISABLED` | Not set | Set to `1` to turn off usage and diagnostic data reporting; the switch in **Settings → About** is locked. |
+
+## Build
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CITEMINE_COMMIT_HASH` | The current Git commit | Commit shown on the About page. Pass it when the build cannot read Git, such as a Docker image build; see [Getting started](/en/docs/getting-started). |

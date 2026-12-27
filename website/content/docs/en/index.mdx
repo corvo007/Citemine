@@ -1,0 +1,68 @@
+---
+title: CiteMine User Guide
+description: Open-source local literature search and Deep Research engine — search into body text and tables, and trace every sentence to its source.
+---
+
+Doses, experimental conditions, and result tables rarely appear in abstracts. CiteMine searches your local libraries, signed-in institutional full text, and 24 academic and domain sources using your own API keys with no run caps. For pharmaceutical and biomedical topics, it automatically cross-checks papers against clinical trial registries, FDA / EMA labeling, and openFDA FAERS records.
+
+<Cards>
+  <Card
+    title="Get started in 3 minutes"
+    description="Download the desktop app, add one API key, and verify your first passage- and table-linked citation — even with an empty library."
+    href="/en/docs/getting-started"
+  />
+  <Card
+    title="Explore interactive sample reviews"
+    description="Read unedited PROTAC and cuproptosis Deep Research reviews with clickable diagrams, methodology Boxes, research notes, and peer-review logs."
+    href="/en/reports"
+  />
+  <Card
+    title="Troubleshooting"
+    description="Diagnose startup, API key, paywalled full-text retrieval, reindexing, and connector issues by symptom."
+    href="/en/docs/troubleshooting"
+  />
+</Cards>
+
+## Four research workflows
+
+<ScenarioGrid>
+  <ScenarioCard
+    index="01"
+    title="Search body text and full tables in seconds"
+    description="Query directly into Methods, Results, and data tables (~20 s local, ~1 min hybrid online). Click any citation superscript to jump to the exact paragraph, page number, and table header."
+    image="/screenshots/en/quick-search.png"
+    alt="CiteMine Quick Search showing cited answers on the left and source passages on the right"
+    links={[{ label: "Quick Search guide", href: "/en/docs/quick-search" }]}
+  />
+  <ScenarioCard
+    index="02"
+    title="Skip AI summaries to filter tables and research gaps"
+    description="Switch to Evidence only to scan ranked passages and table rows by question dimension, and isolate sentences tagged Research gap, Limitation, or Future work in one click."
+    image="/screenshots/en/list-only.png"
+    alt="Evidence-only mode filtering passages by question dimensions and discourse labels"
+    links={[{ label: "Evidence-only mode", href: "/en/docs/quick-search#evidence-only-mode-and-research-gap-filtering" }]}
+  />
+  <ScenarioCard
+    index="03"
+    title="Auditable Deep Research: figures, Boxes & research notes"
+    description="Multi-agent runs audit over a thousand full-text passages into a multi-chapter review with diagrams, cross-study tables, and methodology Boxes — backed by full stage research notes and peer-review revisions."
+    image="/screenshots/en/deep-research-notes.png"
+    alt="CiteMine Deep Research notes showing coordinator survey, researcher handoffs, and clickable source badges"
+    links={[
+      { label: "Deep Research guide", href: "/en/docs/deep-research" },
+      { label: "PROTAC sample", href: "/en/reports/oral-protac" },
+      { label: "Cuproptosis sample", href: "/en/reports/cuproptosis" },
+    ]}
+  />
+  <ScenarioCard
+    index="04"
+    title="Connect Zotero, campus full text, and 21 MCP tools"
+    description="Sync and write back to Zotero collections, fetch paywalled PDFs through your signed-in browser connector, pin must-read papers with @, or wire 21 MCP tools into Claude Code, Cursor, and Codex."
+    image="/screenshots/en/mention.png"
+    alt="Typing @ in the composer to search and pin a library paper"
+    links={[
+      { label: "Library & import", href: "/en/docs/library" },
+      { label: "Works with your tools", href: "/en/docs/integrations" },
+    ]}
+  />
+</ScenarioGrid>

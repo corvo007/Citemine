@@ -1,0 +1,104 @@
+---
+title: Deep Research
+description: Frame a research topic, adjust the research plan at the checkpoint, and navigate the report, timeline, and research notes.
+---
+
+Use **Deep Research** when you need to map an unfamiliar field, adjudicate conflicting findings across studies, or synthesize journal articles alongside clinical trial and regulatory records in one auditable review.
+
+A full run typically takes **40–95 minutes** in the background: multiple agents decompose your topic, search across sources, ingest full texts, audit over a thousand passages, and deliver a cited multi-chapter review with diagrams, cross-study tables, and methodology Boxes — paired with full stage research notes and per-section peer-review revisions. Running on your own API key with no monthly cap, a multi-chapter review costs **`$0.75–$2.13`** in measured API spend.
+
+<Callout type="info" title="Runs in the background">
+  Deep Research executes inside the local background daemon. Closing the tab or switching to your paper library will not cancel the run — reopen it anytime from **Recent answers** to follow live progress.
+</Callout>
+
+## Step 1: Write a focused research topic
+
+State your **output language, scope, key comparisons, and desired tables** directly in the prompt:
+
+- **Specify axes of comparison**: e.g., “Oral bioavailability optimization strategies for PROTAC degraders, comparing CRBN vs. VHL physicochemical boundaries, clinical exposure data, and regulatory approvals.”
+- **Request language and tables explicitly**: mention if you want the review in Chinese or English or want structured summary tables.
+- **Pin key papers with `@`**: type `@` to attach 1–3 must-read papers from your local library so researchers prioritize reading them in full.
+
+## Step 2: Confirm or refine the Research Plan
+
+After an initial field survey, the coordinator splits your topic into sub-questions and pauses at the **Research plan** decision point:
+
+- **Proceed as planned**: starts parallel research rounds, evidence evaluation, writing, and review/revision.
+- **Modify plan**: describe sub-questions to add or drop, or tighten species/population/date boundaries in the optional notes box; the coordinator re-decomposes the plan before proceeding.
+
+## Step 3: Navigate the three output views
+
+During and after a run, switch between **Report**, **Timeline**, and **Research notes** at the top of the page:
+
+### 1. Report: diagrams, evidence tables, and methodology Boxes
+
+Rather than walls of plain prose, finished reviews adopt a publication-grade layout combining narrative chapters, vector diagrams, cross-study comparison tables, and collapsible methodology Boxes:
+
+- **Mechanism, quadrant, and timeline diagrams**: renders vector flowcharts, four-quadrant regime plots, and field timelines complete with cited figure captions.
+- **Cross-study comparison tables**: aligns methods, species, experimental conditions, and trade-off boundaries side by side; every `[n]` citation inside table cells and footnotes opens the verbatim source passage.
+- **Methodology Boxes**: collapsible callout cards (e.g., *Box 1: comparability boundaries for conductivity and activation energy*) isolate measurement conventions and unit conversions so cross-paper comparisons stay apples-to-apples.
+- **Clinical and regulatory snapshots**: for pharmaceutical and clinical topics, ClinicalTrials.gov records (phase, enrollment, primary outcomes, adverse events), frozen FDA product labels (boxed warning status, effective date), and openFDA FAERS signal snapshots appear as structured evidence cards with reproducible source links.
+- **Explicit conflict resolution & evidence availability**: when papers disagree, the review separates their datasets, species, or parameter regimes instead of glossing over the disagreement, and closes with a transparent “Data and evidence availability” section noting any unobtained full texts or source limits.
+
+<Screenshot
+  src="/screenshots/en/deep-research-diagram.png"
+  alt="Deep Research quadrant diagram mapping ionophore concentration and copper molar ratio regimes in cuproptosis"
+  caption="Embedded vector diagrams: ionophore concentration vs. copper molar ratio attribution quadrant (7 chapters · 76 citations · 8 tables · 3 diagrams · 3 Boxes · $0.75)"
+  href="/en/reports/cuproptosis"
+  linkLabel="Read full interactive sample"
+/>
+
+<Screenshot
+  src="/screenshots/en/deep-research-callout.png"
+  alt="Deep Research collapsible methodology Box on why intact in-vitro enzyme activity fails inside the cell"
+  caption="Methodology Boxes: a collapsible card isolates reading conventions and interpretation rules, leaving the narrative to carry only the conclusion"
+  href="/en/reports/cuproptosis"
+  linkLabel="Read full interactive sample"
+/>
+
+<Screenshot
+  src="/screenshots/en/deep-research-table.png"
+  alt="Deep Research comparison table of Rule of 5, bRo5, and oral PROTAC property budgets"
+  caption="Cross-study evidence tables: Rule of 5, bRo5, and oral PROTAC property budget comparison (7 chapters · 99 citations · 5 tables · 3 diagrams · 3 Boxes · $2.13)"
+  href="/en/reports/oral-protac"
+  linkLabel="Read full interactive sample"
+/>
+
+### 2. Timeline
+
+The Timeline records every phase end to end: field survey → parallel researcher rounds → evidence evaluation and gap filling → section writing → review and revision. Expand any step to inspect tool calls, newly ingested paper counts, elapsed time, input tokens, and live API cost.
+
+<Screenshot
+  src="/screenshots/en/deep-research-timeline.png"
+  alt="Deep Research timeline showing agent steps, papers ingested, elapsed time, and cost"
+  caption="Timeline view: records every query, database lookup, ingested paper, duration, and API cost"
+/>
+
+### 3. Research notes and section writing notes
+
+Unlike black-box reviews that return only finished prose, **Research notes** preserve every intermediate handoff written between agents. Source badges inside notes open the underlying passage — even for papers reviewed during research that were excluded from the final report:
+
+- The coordinator's **Field survey and decomposition**
+- Each researcher's **Sub-question** findings, contradictions, and acquisition gaps
+- Each round's **Evidence evaluation** (sufficiency, gaps triggering follow-up rounds, and source conflicts)
+- The **Reviewer's verdict** alongside each chapter's **Writing notes** button (intent, handoff summary, and every independent review finding with its verified disposition: **Revised**, **Accepted**, or **Rejected**)
+
+<Screenshot
+  src="/screenshots/en/deep-research-notes.png"
+  alt="Deep Research notes view showing coordinator field survey, researcher handoffs, and clickable source badges"
+  caption="Research notes view: inspect every agent handoff, evidence-gap evaluation, and peer-review revision"
+  href="/en/reports/oral-protac"
+  linkLabel="Explore sample research notes & peer review online"
+/>
+
+While reading the finished review, switch to Research notes or open any chapter's Writing notes to audit how each conclusion was weighed and revised.
+
+## Stopping, resuming, follow-ups, and export
+
+- **Pause and resume from completed stages**: if you click **Stop**, or if a run is interrupted by a network failure, rate limit, or unexpected backend exit, all completed stages remain saved. Reopen the run and click **Continue from the last completed stage** to resume without redoing finished work.
+- **Follow-up in context**: ask follow-up questions at the bottom of the report or highlight any sentence to quote it into a follow-up.
+- **Export**: copy the report, export to **Word** (`.docx`, preserving tables, diagrams, and Boxes), export **RIS / BibTeX**, or click **Write to Zotero…**.
+
+<Callout type="warn" title="Interpreting openFDA FAERS snapshots">
+  FAERS is a spontaneous-report signal database. Report counts represent **matching report records**, not exposed patient counts or incidence rates, and cannot by themselves establish causality or compare drug safety directly.
+</Callout>

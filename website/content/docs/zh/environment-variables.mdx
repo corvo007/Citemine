@@ -1,0 +1,60 @@
+---
+title: 环境变量
+description: 通过环境变量配置命令行、MCP 与 Docker 部署，包括数据目录、端口、远程访问、服务商密钥与问题排查。
+---
+
+命令行、MCP 与 Docker 部署均可通过环境变量调整运行方式。命令行启动时会一并读取当前目录下的 `.env` 文件；MCP 客户端在配置的 `env` 中传入；Docker 部署在 `compose.yaml` 的 `environment` 中列出。桌面应用的同类选项在 **设置** 中调整。
+
+## 数据与模型
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CITEMINE_DATA_DIR` | 系统应用数据目录，Docker 镜像中为 `/data` | 文献库、索引、设置与日志所在目录。设置后，网页中的数据目录切换固定为该值。等同于 `serve --data-dir`。 |
+| `CITEMINE_MODELS_DIR` | 数据目录下的 `models` | 本地 PDF 解析模型所在目录，只读取、不写入，适用于离线主机挂载预先准备的模型。等同于 `serve --models-dir`。 |
+| `HF_ENDPOINT` | 依次使用 `https://huggingface.co` 与 `https://hf-mirror.com` | 本地模型的下载地址，可改为其他镜像。 |
+| `CITEMINE_INSTALL_DIR` | 随操作系统而定 | 保存安装级状态的目录，包括所选数据目录的位置与 MCP 配置备份。在同一台电脑上运行相互独立的实例时使用。 |
+
+## 服务与连接
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CITEMINE_HOST` | `127.0.0.1`，Docker 镜像中为 `0.0.0.0` | 服务的监听地址。 |
+| `CITEMINE_PORT` | `3000` | 服务端口，命令行与 MCP 也按此端口查找本机服务。后台服务遇到端口被占用时改用空闲端口并记录下来，前台 `serve` 固定使用该端口。等同于 `serve --port`。 |
+| `CITEMINE_IDLE_TIMEOUT` | `600000`（10 分钟） | 后台服务在无请求多久后自动退出，单位为毫秒，`0` 表示不退出。前台 `serve` 与 Docker 部署不会空闲退出。 |
+| `CITEMINE_URL` | 未设置 | 命令行与 MCP 连接的远程 CiteMine 地址，设置后不再启动本机服务。须为 `http://` 或 `https://` 地址，且不含账号与查询参数。 |
+
+## 远程访问
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CITEMINE_AUTH_TOKEN` | 未设置 | 访问令牌。设置后所有 API 请求须携带 `Authorization: Bearer <token>`，网页首次打开时提示输入。服务端与连接远程服务的命令行、MCP 使用同一变量。 |
+| `CITEMINE_ALLOWED_HOSTS` | 仅限本机 | 允许访问的外部主机名，以逗号分隔，用于反向代理或 Tailscale Serve。设为 `*` 时必须同时设置 `CITEMINE_AUTH_TOKEN`，否则服务拒绝启动。 |
+| `CITEMINE_ALLOWED_ORIGINS` | 未设置 | 单独部署网页前端时允许的来源，以逗号分隔。设为 `*` 时同样要求 `CITEMINE_AUTH_TOKEN`。 |
+| `VITE_API_BASE` | 与网页同源 | 构建网页前端时指定的默认后端地址，用于前后端分离部署。 |
+
+## 服务商密钥与 Zotero
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CITEMINE_API_KEY` | 未设置 | SiliconFlow API Key。每次启动时更新 SiliconFlow 服务的密钥，并将 Embedding 与 Reranker 指向 SiliconFlow；首次创建服务时为尚未配置的模型角色填入默认模型，此后不改动模型选择。等同于 `serve --api-key`。 |
+| `CITEMINE_OPENFDA_API_KEY` | 未设置 | openFDA API Key，用于提高药品说明书与不良事件查询的请求额度。 |
+| `CITEMINE_ZOTERO_URL` | 未设置 | Zotero 桌面接口地址。仅在取值与上次启动不同时写入 **设置 → Zotero**，此后在设置页中的修改予以保留。Docker 连接同一台电脑上的 Zotero 时设为 `http://host.docker.internal:23119`。 |
+| `CITEMINE_BBT_TOKEN` | 未设置 | Zotero Debug Bridge Token，写入设置的方式与 `CITEMINE_ZOTERO_URL` 相同；`citemine zotero export` 也读取该变量。 |
+
+## 运行与问题排查
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CITEMINE_FORCE_CPU` | 未设置，Docker 镜像中为 `1` | 设为 `1` 时，本地 PDF 解析只使用 CPU。 |
+| `CITEMINE_IN_CONTAINER` | 自动检测，Docker 镜像中为 `1` | 声明服务运行在容器内，MCP 一键配置等仅适用于本机安装的功能随之停用。在 Docker 之外的容器环境中运行时设为 `1`。 |
+| `CITEMINE_RESET_SETTINGS` | 未设置 | 已保存的设置无法读取、服务因此拒绝启动时，设为 `1` 启动一次即恢复默认设置。API Key 会被清除，预设保留。 |
+| `LOG_LEVEL` | 前台 `info`，后台 `warn` | 终端输出的日志级别，可选 `debug`、`info`、`warn`、`error` 与 `silent`。日志文件始终完整记录。 |
+| `TRACE` | 未设置 | 设为 `1` 时，将每次检索与 Deep Research 的分步耗时写入数据目录下的 `traces/`，用于排查性能问题。等同于 `serve --trace`。 |
+| `NODE_EXTRA_CA_CERTS` | 未设置 | 额外信任的 CA 证书文件（PEM 格式）。所在网络以自签证书代理 HTTPS 时设置。 |
+| `CITEMINE_TELEMETRY_DISABLED` | 未设置 | 设为 `1` 时停用使用与运行诊断数据上报，**设置 → 关于** 中的开关随之锁定。 |
+
+## 构建
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CITEMINE_COMMIT_HASH` | 当前 Git 提交 | 关于页显示的提交号。构建时无法读取 Git 信息（例如构建 Docker 镜像）时传入，用法见[快速开始](/zh/docs/getting-started)。 |

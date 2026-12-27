@@ -1,0 +1,132 @@
+---
+title: Getting started
+description: Install the desktop app, configure a model API key, and verify your first passage-linked answer.
+---
+
+Install the desktop app, add a single API key, and verify your first citation jump back to a verbatim passage and table header in about three minutes — even with an empty library.
+
+## Prerequisites
+
+| Platform | Installer | Architecture | Local acceleration |
+| :--- | :--- | :--- | :--- |
+| **macOS** | `.dmg` | Apple Silicon (M-series; Intel not supported yet) | CoreML / Metal |
+| **Windows** | `.exe` (setup wizard) | Windows 10 / 11 x64 | DirectML |
+| **Linux** | `.AppImage` | x64 (Ubuntu 22.04+ or equivalent) | WebGPU (needs the GPU's Vulkan driver) or CPU |
+
+You also need **one model provider API key**. For the fastest setup, we recommend [SiliconFlow](https://cloud.siliconflow.com) (International) or [SiliconFlow China](https://cloud.siliconflow.cn), where a single key covers the LLM, embeddings, and reranker out of the box.
+
+## Three steps to your first sourced answer
+
+<Steps>
+  <Step>
+    ### Download and install the desktop app [#download]
+
+    <PlatformDownload lang="en" />
+
+    Because open-source release builds are not commercially signed or notarized yet, your OS will ask for a one-time confirmation on first launch:
+
+    <Tabs items={["macOS", "Windows", "Linux"]}>
+      <Tab value="macOS">
+        1. Open the `.dmg` and drag `CiteMine.app` into **Applications**.
+        2. Double-click it once; if Gatekeeper says it cannot be opened because the developer cannot be verified, dismiss the dialog.
+        3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+      </Tab>
+      <Tab value="Windows">
+        1. Double-click the `.exe` installer.
+        2. If SmartScreen shows “Windows protected your PC”, click **More info**, then **Run anyway** to finish installation.
+        3. Keep **Launch CiteMine** checked on the final page to open the app.
+      </Tab>
+      <Tab value="Linux">
+        1. Mark the `.AppImage` executable via file properties (**Allow executing file as program**) or in a terminal:
+           ```bash
+           chmod +x CiteMine-*.AppImage && ./CiteMine-*.AppImage
+           ```
+        2. If double-clicking does nothing, FUSE is likely missing. Install `libfuse2t64` on Ubuntu 24.04 (`sudo apt install libfuse2t64`) or `libfuse2` on Ubuntu 22.04 (`sudo apt install libfuse2`), then reopen.
+      </Tab>
+    </Tabs>
+
+    <Callout type="info" title="First launch takes about 30 seconds">
+      On first launch, the window displays “Starting CiteMine…” while local PDF layout and table recognition components initialize (typically 15–40 seconds depending on hardware). Subsequent launches take 1–2 seconds.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Enter your API key on the setup screen
+
+    First launch opens the **Configure the research engine** wizard automatically:
+
+    1. Select **Use SiliconFlow** (recommended for a single-key setup) or **Custom Provider** for any OpenAI-compatible / self-hosted endpoint.
+    2. If using SiliconFlow, make sure **Site** matches where your key was issued (`siliconflow.cn` and `siliconflow.com` accounts and keys are separate).
+    3. Paste your API key and click **Save configuration**. CiteMine sends a short test request to verify the key before saving.
+
+    <Callout type="warn" title="If verification fails">
+      If you see “API key verification failed: the service rejected this key”, verify that the entire key was copied with no trailing spaces and that the selected SiliconFlow site matches your account. If verification fails due to a transient network issue, click **Skip verification and save** and test again later in **Settings → Health Check**.
+    </Callout>
+
+    Once inside the app, you can switch anytime in [Models & settings](/en/docs/models-and-settings) to DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, or a local vLLM / OpenAI-compatible server.
+  </Step>
+
+  <Step>
+    ### Ask your first question and confirm citation jump
+
+    1. Open **Search** in the sidebar and set **Where to search** to **Online** (works even with an empty library).
+    2. Enter a concrete question in your field, or paste either sample prompt below:
+       - **Pharmacology / biomedical**: `How high is oral PROTAC bioavailability in general, and what exposure data exist for ARV-110 and ARV-471?`
+       - **Materials / STEM**: `How much do artificial interlayers or alloying improve critical current density between Li metal anodes and sulfide solid electrolytes?`
+    3. Within ~1 minute, ranked source passages appear on the right first, followed by a cited answer with `[1]`, `[2]` badges streaming in on the left.
+    4. **Confirm it works**: click any citation number in the answer — the right-hand pane highlights and scrolls to the exact source passage, and clicking **Inspect** reveals the full passage, table headers, and page number.
+  </Step>
+</Steps>
+
+## Alternative ways to run (CLI / Docker)
+
+Beyond the desktop app, the same backend runs headlessly from the command line, via MCP, or in Docker for lab servers and NAS setups. The available options are listed under [Environment variables](/en/docs/environment-variables).
+
+<Tabs items={["CLI / Standalone binary", "Docker (Linux amd64)"]}>
+  <Tab value="CLI / Standalone binary">
+    Download the standalone CLI bundle from Releases (no Node.js installation required):
+
+    ```bash
+    # Optional: configure a SiliconFlow CN key via env var (or configure in the web UI after startup)
+    export CITEMINE_API_KEY=sk-...
+
+    # Start the local daemon in the background, then open http://127.0.0.1:3000
+    ./citemine serve --daemon
+    ```
+
+    You can also run queries directly in your terminal:
+
+    ```bash
+    ./citemine search "How high is oral PROTAC bioavailability in general?"
+    ./citemine dr "Solid electrolytes and interface stabilization in solid-state lithium metal batteries"
+    ```
+  </Tab>
+  <Tab value="Docker (Linux amd64)">
+    ```bash
+    git clone https://github.com/corvo007/Citemine.git
+    cd Citemine
+    CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
+    ```
+
+    Open `http://127.0.0.1:3000` and enter your API key during onboarding; the local PDF models (about 300 MB) download in the background meanwhile. Your library, indices and models live in a named Docker volume and persist across `docker compose down`.
+
+    <Callout type="warn" title="Set a token before remote access">
+      CiteMine is single-user and does not authenticate by default. When running `docker run` manually, bind to loopback (`-p 127.0.0.1:3000:3000`) and do not expose it directly to the public internet. To reach it from other devices, first set `CITEMINE_AUTH_TOKEN=<strong-random-token>` to turn on token auth, then expose it through an HTTPS reverse proxy (Nginx / Caddy / Tailscale Serve) and list the public host name in `CITEMINE_ALLOWED_HOSTS`; the web UI asks for the token when you open it.
+    </Callout>
+  </Tab>
+</Tabs>
+
+## Next steps
+
+<Cards>
+  <Card
+    title="Quick Search & checking evidence"
+    description="Use Hybrid mode, Evidence only, discourse filters, follow-ups, and @-cited papers."
+    href="/en/docs/quick-search"
+  />
+  <Card
+    title="Connect Zotero & campus access"
+    description="Sync your existing Zotero library or pair the browser connector for paywalled full text."
+    href="/en/docs/integrations"
+  />
+</Cards>

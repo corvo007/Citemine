@@ -1,0 +1,68 @@
+---
+title: CiteMine 用户指南
+description: 开源本地科研检索与 Deep Research 引擎，搜进正文与完整表格，每项结论直连原文段落。
+---
+
+关键剂量、实验条件与结果表，几乎都不在摘要里。CiteMine 联合检索你的本地论文库、机构付费全文与 24 个学术及专业数据源，采用自带密钥（BYOK）模式无次数上限；面对药学与生物医药课题，自动关联临床试验登记、FDA / EMA 说明书与 FAERS 药物警戒数据交叉核对。
+
+<Cards>
+  <Card
+    title="三分钟开始使用"
+    description="下载桌面版、填入单个 API Key，空库即可完成首次可点击回溯原文段落与表头的检索。"
+    href="/zh/docs/getting-started"
+  />
+  <Card
+    title="在线阅读综述样例"
+    description="查看未经人工改写的 PROTAC 与铜死亡 Deep Research 样例，直接核验图表、方法学专栏、研究笔记与审稿修订记录。"
+    href="/zh/reports"
+  />
+  <Card
+    title="按症状排查问题"
+    description="快速定位启动、API Key、付费全文获取、向量索引重建与浏览器扩展连接问题。"
+    href="/zh/docs/troubleshooting"
+  />
+</Cards>
+
+## 核心研究场景
+
+<ScenarioGrid>
+  <ScenarioCard
+    index="01"
+    title="直检正文与完整表格，秒级核对数据"
+    description="深入 Methods、Results 与数据表检索（本库约 20 秒，混合在线约 1 分钟）；点击回答中的任意数字上标，立即定位对应原文段落、页码与完整表头。"
+    image="/screenshots/quick-search.png"
+    alt="CiteMine 快搜界面：左侧为带引用上标的回答，右侧为原文段落与表格"
+    links={[{ label: "快搜与核对证据", href: "/zh/docs/quick-search" }]}
+  />
+  <ScenarioCard
+    index="02"
+    title="跳过 AI 总结，直接筛选表格与研究空白"
+    description="切换至「只列证据」，按问题维度浏览排序后的原文段落与表格数据行，一键筛选标注为「研究空白」「研究局限」或「未来工作」的句子。"
+    image="/screenshots/list-only.png"
+    alt="CiteMine 只列证据界面，按问题维度与语篇标签筛选原文段落"
+    links={[{ label: "查看只列证据用法", href: "/zh/docs/quick-search#只列证据与研究空白筛选" }]}
+  />
+  <ScenarioCard
+    index="03"
+    title="可审计的 Deep Research：图表、专栏与研究笔记"
+    description="后台多智能体审核上千段全文证据，交付带机制与象限示意图、跨文献对照表及方法学专栏的长综述，并公开全部阶段研究笔记与审稿修订记录。"
+    image="/screenshots/deep-research-notes.png"
+    alt="CiteMine Deep Research 研究笔记界面，展示协调者领域摸底、研究员子问题发现与可点击文献引用"
+    links={[
+      { label: "Deep Research 指南", href: "/zh/docs/deep-research" },
+      { label: "PROTAC 样例", href: "/zh/reports/oral-protac" },
+      { label: "铜死亡样例", href: "/zh/reports/cuproptosis" },
+    ]}
+  />
+  <ScenarioCard
+    index="04"
+    title="打通 Zotero、校园网付费全文与 MCP 工具"
+    description="像 Zotero 集合一样管理本地库并双向同步；配对浏览器连接器获取机构付费全文，支持 @ 锁定必读论文，并将 21 个 MCP 工具接入 Claude Code、Cursor 与 Codex。"
+    image="/screenshots/mention.png"
+    alt="在输入框中输入 @ 选择并锁定本地库中的论文"
+    links={[
+      { label: "论文库与导入", href: "/zh/docs/library" },
+      { label: "接入已有工具", href: "/zh/docs/integrations" },
+    ]}
+  />
+</ScenarioGrid>

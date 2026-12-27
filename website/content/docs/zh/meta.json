@@ -1,0 +1,19 @@
+{
+  "title": "文档",
+  "pages": [
+    "---概览---",
+    "index",
+    "getting-started",
+    "---核心工作流---",
+    "quick-search",
+    "deep-research",
+    "library",
+    "---配置与集成---",
+    "models-and-settings",
+    "integrations",
+    "environment-variables",
+    "---帮助---",
+    "troubleshooting",
+    "changelog"
+  ]
+}

@@ -1,0 +1,131 @@
+---
+title: Troubleshooting
+description: "Diagnose by symptom: startup, API keys, full-text retrieval, browser connector, and Zotero."
+---
+
+This page is organized by the exact symptom or message you see in the interface, starting with built-in diagnostics and one-click recovery actions.
+
+## Installation and startup
+
+### macOS says CiteMine “cannot be opened because the developer cannot be verified”
+
+Open-source release builds are not notarized with Apple yet, so Gatekeeper asks for a one-time approval:
+
+1. Drag `CiteMine.app` into **Applications** and double-click it once.
+2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+
+### Windows shows “Windows protected your PC”
+
+Click **More info** in the SmartScreen prompt, then click **Run anyway** to proceed with the installer.
+
+### Double-clicking the `.AppImage` on Linux does nothing
+
+1. Confirm execute permission is enabled (file properties → **Allow executing file as program**, or run `chmod +x CiteMine-*.AppImage`).
+2. If it still does not launch, FUSE is usually missing (Ubuntu 22.04+ does not preinstall it):
+   - Ubuntu 24.04: `sudo apt install libfuse2t64`
+   - Ubuntu 22.04: `sudo apt install libfuse2`
+
+### First launch stays on “Starting CiteMine…” for a while
+
+On first launch, CiteMine extracts and initializes local PDF layout and table recognition components on your machine. On Windows or virtualized setups this can take **20–45 seconds** before the onboarding screen appears; later launches take 1–2 seconds.
+
+If startup times out with an error dialog, click **View Logs** to inspect `startup.log`, then reopen the app.
+
+### Banner shows “Backend not responding” or “The backend stopped unexpectedly”
+
+The local background daemon exited unexpectedly during use:
+
+1. **Desktop app**: click **Restart backend** in the banner or status card — the shell starts a fresh backend and reloads the page in ~2 seconds.
+2. **Browser / CLI mode**: run `./citemine serve --daemon` in your terminal, then refresh the page.
+3. **Inspect the cause**: after restarting, click **Details** on the “The backend stopped unexpectedly” bar to view the exit code and stderr output. Full logs live under your data directory in `logs/daemon-exit.log` and `logs/daemon-stderr.log`.
+
+### Startup says the data directory is in use by another service
+
+If a development backend without the desktop frontend (or another process holding the database lock) is already running against the same data directory, the desktop app refuses to overwrite it. Stop the other service first, then reopen CiteMine.
+
+---
+
+## API keys and model connections
+
+### “API key verification failed: the service rejected this key” or 401 / 403 errors
+
+Check in this order:
+
+1. **SiliconFlow site mismatch**: `siliconflow.cn` (China) and `siliconflow.com` (International) do not share accounts or keys. Confirm your API Host in **Settings → LLM Services** matches the site that issued your key.
+2. **Extra characters**: re-copy the API key and verify there are no leading/trailing spaces, line breaks, or pasted notes.
+3. **Balance and model access**: verify in your provider's console that the key is active, has credit, and has permission to call the chosen model.
+4. Run **Settings → Health Check → Run** to confirm each service returns **OK**.
+
+### “Missing required configuration” or “Unable to connect to …” before a run starts
+
+The pre-flight check lists every missing item with direct section links:
+
+- Missing role model or disabled service → click **Go to Model Roles** or **Go to LLM Services** from the notice.
+- Missing Base URL or unreachable Embedding / Reranker → open the matching section and verify the URL, key, and that any local server (such as vLLM) is running.
+
+### 429 rate limits, timeouts, or third-party relay errors
+
+- **Reduce concurrency**: lower **Evidence judge concurrency** in **Settings → Local Retrieval** or **Parallel agents** in **Settings → Deep Research**.
+- **Check single-model health**: in **Settings → LLM Services**, click **Test** on a model to confirm whether your relay is temporarily overloaded.
+- **Invalid URL errors**: API Host and Base URL must begin with `http://` or `https://` with no extra whitespace.
+
+---
+
+## Search, evidence, and indexing
+
+### Banner shows “Vector index needs rebuilding. Search may use FTS fallback.”
+
+After changing the **Embedding model** or vector dimensions, existing vector indices no longer match the active configuration and retrieval temporarily falls back to keyword (FTS) search. Run `citemine reindex` from the CLI (`--status` to view progress, `--cancel` to pause and resume later) to rebuild the vector index; semantic and hybrid retrieval resume automatically once complete.
+
+### Evidence cards do not show “AI relevance note”
+
+If you see “No usable model is available for the Evidence Judge role”, no model is assigned (or its service is disabled) for **Evidence judge** in **Settings → Model Roles**. Answer quality is unaffected; assign a fast model to **Evidence judge** if you want relevance notes on cards.
+
+### Online search returns no full text or marks papers “Abstract only”
+
+Some publishers block unauthenticated downloads behind paywalls or bot checks:
+
+1. Install and pair the [campus browser connector](/en/docs/integrations#campus-browser-connector-paywalled-full-text), and enable **Edge / Chrome connector** under **Settings → Online Search → Downloaders**.
+2. If you already have the PDF locally, upload it on the **Papers** page — CiteMine matches the DOI and upgrades the existing abstract-only record to full text without duplicating it.
+
+### A search or follow-up shows “Interrupted”
+
+When the backend restarts mid-run, unfinished runs are labeled **Interrupted** (distinct from user-initiated **Cancelled**):
+
+- **Quick Search / Follow-up**: click **Regenerate** or **Search again**.
+- **Deep Research**: open the run and click **Continue from the last completed stage** to resume from saved progress.
+
+---
+
+## Browser connector and Zotero
+
+### Browser connector shows “Not paired” or cannot connect to local CiteMine
+
+1. Verify CiteMine desktop or the local daemon is running.
+2. Click the status badge in the top-right corner of the extension popup to recheck; after a service restart, the extension reconnects automatically within ~30 seconds.
+3. If pairing authentication fails, generate a new pairing code in **Settings → Online Search → Edge / Chrome connector** (valid for 5 minutes) and re-pair in the popup.
+
+### EZproxy hostname is set, but paywalled articles still fail to download
+
+1. Confirm you have an active signed-in EZproxy session in the same browser profile.
+2. Check that the institutional access field contains only the proxy hostname (e.g., `example-u.idm.oclc.org`) or `host:port` for a self-hosted proxy (e.g., `ezproxy.example.edu:2443`), with no validation error shown in the popup.
+3. Confirm **Edge / Chrome connector** is enabled and saved under **Settings → Online Search → Downloaders**.
+
+### Zotero shows “Zotero not connected” or “Debug Bridge unavailable”
+
+- **Zotero not connected**: confirm Zotero 7+ is running and **Allow other applications on this computer to communicate with Zotero** is enabled in Zotero **Settings → Advanced**.
+- **Debug Bridge unavailable**: writing back to Zotero requires the Better BibTeX Debug Bridge plugin (3.0.1 supports Zotero 7–12) and an exact match between `extensions.zotero.debug-bridge.token` in Zotero's Config Editor and the token saved in CiteMine **Settings → Zotero**.
+
+---
+
+## Reporting a reproducible issue
+
+If the steps above do not resolve the problem, use the built-in diagnostics and feedback workflow:
+
+1. Click **Report issue** at the bottom of the sidebar (or open **Settings → Logs & Feedback**).
+2. Browse and filter recent redacted app logs, stderr output, or crash exits directly in the app, or click **Export logs** to save a local copy.
+3. Click **Export & report on GitHub**: CiteMine saves a redacted diagnostic bundle (`citemine-diagnostics-YYYY-MM-DD_HH-mm-ss.txt`) and opens a [GitHub Issues](https://github.com/corvo007/Citemine/issues) form pre-filled with your version and OS. The log lines stay in that local file: review it before attaching to ensure it contains no sensitive information, then drag it into the issue box to upload.
+
+<Callout type="info" title="Automatic redaction">
+  Exported diagnostics automatically redact API keys, tokens, and passwords. If you also attach screenshots or `startup.log`, double-check that no credentials or private details remain visible before posting.
+</Callout>

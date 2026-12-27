@@ -1,0 +1,33 @@
+services:
+  citemine:
+    build:
+      context: .
+      args:
+        # Commit shown in Settings → About; pass CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD).
+        - CITEMINE_COMMIT_HASH
+    image: citemine:local
+    platform: linux/amd64
+    init: true
+    environment:
+      - CITEMINE_API_KEY
+      # Enable Bearer token auth on all API endpoints when serving remotely.
+      - CITEMINE_AUTH_TOKEN
+      # Comma-separated external Host names behind reverse proxy / Tailscale Serve (* requires CITEMINE_AUTH_TOKEN).
+      - CITEMINE_ALLOWED_HOSTS
+      # Comma-separated frontend Origins when hosting the web UI separately (requires CITEMINE_AUTH_TOKEN for *).
+      - CITEMINE_ALLOWED_ORIGINS
+      # Seed Settings → Zotero only when the value changes between starts; empty = unset.
+      # Zotero on the same Mac (Docker Desktop / colima): http://host.docker.internal:23119, since localhost is the container.
+      - CITEMINE_ZOTERO_URL
+      - CITEMINE_BBT_TOKEN
+      # Optional Hugging Face mirror (e.g. https://hf-mirror.com) or mounted offline models directory.
+      - HF_ENDPOINT
+      - CITEMINE_MODELS_DIR
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - citemine-data:/data
+    restart: unless-stopped
+
+volumes:
+  citemine-data:

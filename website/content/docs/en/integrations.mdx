@@ -1,0 +1,110 @@
+---
+title: Works with your tools
+description: Set up Zotero sync and write-back, the campus browser connector for paywalled full text, and 21 MCP tools for Claude Code, Cursor, and Codex.
+---
+
+CiteMine fits directly into your existing research stack: sync and write back to Zotero, fetch paywalled full texts through your signed-in institutional browser session, and wire 21 standard MCP tools into Claude Code, Cursor, and Codex over the same local library.
+
+## Zotero sync & write-back
+
+Import and incrementally sync your Zotero collections into CiteMine, and write newly discovered papers and review references back to Zotero.
+
+### Prerequisites
+
+- **Import & sync**: run **Zotero 7 or later** and enable **Allow other applications on this computer to communicate with Zotero** (the local API) in Zotero **Settings → Advanced**.
+- **Write back to Zotero (optional)**: install the **Debug Bridge** plugin from the Better BibTeX repository (version 3.0.1 supports Zotero 7–12), then set `extensions.zotero.debug-bridge.token` to a long random string in Zotero **Settings → Advanced → Config Editor**.
+
+### Setup and verification
+
+<Steps>
+  <Step>
+    Keep Zotero desktop running and open CiteMine **Settings → Zotero**.
+  </Step>
+  <Step>
+    Leave the Zotero desktop API address at its default when both run on the same computer. If you want write-back, paste your Debug Bridge token and click **Save**.
+  </Step>
+  <Step>
+    **Confirm it works**: open **Papers** and check the Zotero status panel — it should show **Zotero connected** (plus **Debug Bridge available** if write-back is configured). Click **Import** or **Sync** to pick a collection.
+  </Step>
+</Steps>
+
+<Callout type="info" title="Zotero address and attachment paths for Docker or separate hosts">
+  Inside a container, `localhost` is the container itself. When CiteMine runs under Docker Desktop or colima on macOS and Zotero runs on the same computer, set the Zotero desktop API address to `http://host.docker.internal:23119` (or set `CITEMINE_ZOTERO_URL` before starting). For attachments, mount or share the Zotero attachment directory first, then enter both absolute paths under **Settings → Zotero → Attachment path mappings**. Keep both defaults when running the desktop app locally.
+</Callout>
+
+## Campus browser connector (paywalled full text)
+
+Cloud tools stop at abstract pages behind publisher paywalls. CiteMine pairs with an **Edge / Chrome browser extension** that retrieves full text directly through your signed-in institutional browser session.
+
+### Install and pair
+
+<Steps>
+  <Step>
+    Make sure CiteMine is running. Open `edge://extensions` or `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the `extensions/citemine-connector` folder from the repository.
+  </Step>
+  <Step>
+    In CiteMine, open **Settings → Online Search → Edge / Chrome connector** and click **Generate pairing code** (valid for 5 minutes).
+  </Step>
+  <Step>
+    Click the CiteMine Connector extension icon in your browser toolbar, expand connection settings, and enter the pairing code. Status changes to **Connected** once paired.
+  </Step>
+  <Step>
+    **(Optional) Configure institutional EZproxy**: if your university uses EZproxy off campus, open institutional access settings in the extension popup, enter your proxy hostname (such as `example-u.idm.oclc.org` or a self-hosted proxy with port like `ezproxy.example.edu:2443`), and save. When direct access fails, the extension automatically retries via your institutional proxy. Leave empty to disable automatic proxy fallback.
+  </Step>
+  <Step>
+    **Enable automatic fallback during online search**: return to CiteMine **Settings → Online Search → Downloaders**, enable **Edge / Chrome connector**, and save. Whenever open-access routes fail during Quick Search or Deep Research, CiteMine retries through your signed-in browser automatically.
+  </Step>
+  <Step>
+    **Confirm it works**: open a paywalled journal article your institution subscribes to, click the extension icon, pick a library, and save it. Open **Papers** in CiteMine and verify the paper appears with extracted full-text passages.
+  </Step>
+</Steps>
+
+<Callout type="info" title="Supported publisher platforms">
+  Automatic institutional proxy fallback covers Nature, Wiley, ScienceDirect, Springer, ACS, RSC, Taylor & Francis, Science, PNAS, Cell, Oxford, Cambridge, BMJ, JAMA, NEJM, LWW, SAGE, Karger, Thieme, Frontiers, MDPI, PLOS, eLife, IEEE, IOP, AIP, and APS. Manual saves from the popup work on any public HTTPS article page.
+</Callout>
+
+## Claude Code / Cursor / Codex (MCP)
+
+CiteMine ships **21 standard MCP tools** that equip external AI coding and research assistants with local body-text and table retrieval, online discovery, institutional browser ingestion, and clinical trial or regulatory database queries. The MCP server shares the exact same local library and daemon as the desktop app.
+
+### Configuration
+
+Add CiteMine to Claude Code, Cursor, Codex, or any stdio MCP client (replace `command` with the absolute path to your `citemine` binary, included in the standalone CLI release; to target a remote self-hosted CiteMine instance, add `CITEMINE_URL` and `CITEMINE_AUTH_TOKEN` in an `env` block):
+
+```json
+{
+  "mcpServers": {
+    "citemine": {
+      "command": "/absolute/path/to/citemine",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Restart or reconnect your MCP client, then try concrete cross-paper and regulatory prompts directly:
+
+- "Search my CiteMine library for body-text passages and table figures on oral PROTAC bioavailability, citing page numbers."
+- "Cross-check Phase 3 ClinicalTrials.gov details and the FDA prescribing label for vepdegestrant."
+- "Find recent papers on Li₆PS₅Cl densification and critical current density, ingest full texts via the paired browser connector, and build a cited comparison table."
+
+All 21 tools are grouped below:
+
+| Category | Tools | Purpose |
+| :--- | :--- | :--- |
+| **Local search & reading** | `search_library`, `read_paper`, `get_paper_details`, `get_corpus_overview`, `list_papers` | Paragraph-level semantic/keyword search, section reading, and corpus overview across your indexed library |
+| **Library management** | `list_libraries`, `create_library`, `add_to_library`, `remove_paper` | Create library tags and organize papers |
+| **Online discovery & ingestion** | `search_online`, `get_references`, `ingest_papers` | Search external indices, follow references and citing papers, and ingest full texts |
+| **Campus browser connector** | `browser_download`, `browser_download_status` | Trigger paywalled full-text ingestion through your paired browser and check job progress |
+| **Clinical, regulatory & domain databases** | `search_clinical_trials`, `get_trial_details`, `get_drug_label`, `get_drug_safety`, `database_guide`, `search_database`, `get_database_record` | Query ClinicalTrials.gov, FDA labels, openFDA FAERS, and all 17 built-in domain databases |
+
+**Confirm it works**: ask Claude Code, Cursor, or Codex to “list my CiteMine libraries” — seeing it call `list_libraries` and return your local library names confirms the integration is live.
+
+## Built-in academic and domain sources (24 total)
+
+| Category | Supported sources |
+| :--- | :--- |
+| **Academic literature (7)** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
+| **Clinical trial registries (4)** | ClinicalTrials.gov · EU CTIS · EU CTR · Japan jRCT |
+| **Drug regulatory (6)** | openFDA (SPL labels & FAERS) · Drugs@FDA · EMA · EU Union Register · PMDA · RxNorm |
+| **Molecular & omics (7)** | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |

@@ -1,0 +1,55 @@
+import { parseHTML } from "linkedom";
+import { normalizeDoiIdentity } from "@/Lib/Paper/DoiIdentity";
+import { unproxyUrl, type ProxyInput } from "@/Lib/Acquisition/EzProxy";
+import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
+import { isValidContent } from "@/Providers/FullText/FullTextExtractor";
+import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";
+import type { ExtractedFullText } from "@/Providers/FullText/Types";
+import { getSettings } from "@/Services/Settings";
+
+export const MAX_HTML_BYTES = 8 * 1024 * 1024;
+
+/** Identity and body qualification stay server-side; browser HTML is untrusted input. */
+export async function extractBrowserHtml(
+  html: string,
+  articleUrl: string,
+  target: { articleUrl: string; doi?: string },
+  proxy?: ProxyInput,
+): Promise<ExtractedFullText | null> {
+  const { document } = parseHTML(html);
+  const doiValues = Array.from(document.querySelectorAll("meta[name]")).filter((node) =>
+    ["citation_doi", "dc.identifier", "prism.doi"].includes((node.getAttribute("name") ?? "").toLowerCase()),
+  );
+  const observed = doiValues.map((node) => normalizeDoiIdentity(node.getAttribute("content") ?? "")).filter(Boolean);
+  const expected = normalizeDoiIdentity(target.doi ?? "");
+  if (expected != null && observed.length > 0 && !observed.includes(expected))
+    throw new Error("HTML article DOI differs from requested DOI");
+  if (expected == null || !observed.includes(expected)) {
+    const actual = unproxyUrl(articleUrl, proxy),
+      requested = unproxyUrl(target.articleUrl, proxy);
+    if (
+      actual.origin !== requested.origin ||
+      actual.pathname.replace(/\/$/, "") !== requested.pathname.replace(/\/$/, "") ||
+      actual.search !== requested.search
+    )
+      return null;
+  }
+  const selector = getStrategiesForUrl(unproxyUrl(articleUrl, proxy).href).find((strategy) => strategy.type === "html");
+  const minWords = getSettings().retrieval.minArticleWords;
+  const extracted = await extractHtmlContent(
+    html,
+    articleUrl,
+    minWords,
+    selector?.type === "html" ? selector.selectors.body[0] : undefined,
+  );
+  if (!extracted) return null;
+  const content: ExtractedFullText = {
+    ...extracted,
+    abstract: "",
+    figures: [],
+    references: [],
+    source: "html",
+    sourceUrl: articleUrl,
+  };
+  return isValidContent(content, minWords) ? content : null;
+}
