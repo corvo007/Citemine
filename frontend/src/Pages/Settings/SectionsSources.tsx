@@ -1,6 +1,7 @@
 import { BrowserConnectorCard } from "./BrowserConnectorCard";
 import { useTranslation } from "react-i18next";
 import type {
+  DatabaseProviderConfig,
   DownloadProviderConfig,
   FullTextProviderConfig,
   JournalQualityConfig,
@@ -19,6 +20,7 @@ import { JournalQualityBlock } from "./JournalQualityBlock";
 import { LocalModelsProgress } from "@/Features/LocalModels/LocalModelsProgress";
 import {
   DEFAULT_BUILTIN_PROVIDER_CATALOG,
+  createDatabaseProvider,
   createDownloadProvider,
   createFullTextProvider,
   createOcrProvider,
@@ -27,70 +29,28 @@ import {
   optionsFromDescriptors,
 } from "./Factories";
 
-function setSearchField(
-  p: SearchProviderConfig,
-  name: string,
-  value: string | number | boolean,
-): SearchProviderConfig {
-  return {
-    ...p,
-    [name]: value,
-    provider: p.provider,
-    enabled: p.enabled,
-    timeoutMs: name === "timeoutMs" && typeof value === "number" ? value : p.timeoutMs,
-  };
+function setSearchField(p: SearchProviderConfig, name: string, value: string | number | boolean): SearchProviderConfig {
+  return { ...p, [name]: value, provider: p.provider, enabled: p.enabled, timeoutMs: name === "timeoutMs" && typeof value === "number" ? value : p.timeoutMs };
 }
 
-function setPdfSourceField(
-  p: PdfSourceProviderConfig,
-  name: string,
-  value: string | number | boolean,
-): PdfSourceProviderConfig {
-  return {
-    ...p,
-    [name]: value,
-    provider: p.provider,
-    enabled: p.enabled,
-    skipHeadValidation:
-      name === "skipHeadValidation" && typeof value === "boolean" ? value : p.skipHeadValidation,
-  };
+function setPdfSourceField(p: PdfSourceProviderConfig, name: string, value: string | number | boolean): PdfSourceProviderConfig {
+  return { ...p, [name]: value, provider: p.provider, enabled: p.enabled, skipHeadValidation: name === "skipHeadValidation" && typeof value === "boolean" ? value : p.skipHeadValidation };
 }
 
-function setDownloadField(
-  p: DownloadProviderConfig,
-  name: string,
-  value: string | number | boolean,
-): DownloadProviderConfig {
-  return {
-    ...p,
-    [name]: value,
-    provider: p.provider,
-    enabled: p.enabled,
-    timeoutMs: name === "timeoutMs" && typeof value === "number" ? value : p.timeoutMs,
-  };
+function setDownloadField(p: DownloadProviderConfig, name: string, value: string | number | boolean): DownloadProviderConfig {
+  return { ...p, [name]: value, provider: p.provider, enabled: p.enabled, timeoutMs: name === "timeoutMs" && typeof value === "number" ? value : p.timeoutMs };
 }
 
-function setFullTextField(
-  p: FullTextProviderConfig,
-  name: string,
-  value: string | number | boolean,
-): FullTextProviderConfig {
-  return {
-    ...p,
-    [name]: value,
-    provider: p.provider,
-    enabled: p.enabled,
-    timeoutMs: name === "timeoutMs" && typeof value === "number" ? value : p.timeoutMs,
-  };
+function setFullTextField(p: FullTextProviderConfig, name: string, value: string | number | boolean): FullTextProviderConfig {
+  return { ...p, [name]: value, provider: p.provider, enabled: p.enabled, timeoutMs: name === "timeoutMs" && typeof value === "number" ? value : p.timeoutMs };
 }
 
 function setOcrField(p: OcrProviderConfig, name: string, value: string | number | boolean): OcrProviderConfig {
-  return {
-    ...p,
-    [name]: value,
-    provider: p.provider,
-    enabled: p.enabled,
-  };
+  return { ...p, [name]: value, provider: p.provider, enabled: p.enabled };
+}
+
+function setDatabaseField(p: DatabaseProviderConfig, name: string, value: string | number | boolean): DatabaseProviderConfig {
+  return { ...p, [name]: value, provider: p.provider, enabled: p.enabled };
 }
 
 export function SearchSection({
@@ -211,6 +171,13 @@ export function SearchSection({
           setOnlineSearch={setOnlineSearch}
           catalog={providerCatalog}
         />
+        {(providerCatalog.databaseConfigs.length > 0 || onlineSearch.databaseProviders.length > 0) && (
+          <DatabaseProviderList
+            onlineSearch={onlineSearch}
+            setOnlineSearch={setOnlineSearch}
+            catalog={providerCatalog}
+          />
+        )}
         <JournalQualityBlock journalQuality={journalQuality} setJournalQuality={setJournalQuality} />
       </div>
     </section>
@@ -456,6 +423,50 @@ function ReferenceProviderList({
           />
         );
       })}
+    </ProviderGroup>
+  );
+}
+
+function DatabaseProviderList({
+  onlineSearch,
+  setOnlineSearch,
+  catalog,
+}: {
+  onlineSearch: OnlineSearchConfig;
+  setOnlineSearch: (config: OnlineSearchConfig) => void;
+  catalog: ProviderCatalog;
+}) {
+  const { t } = useTranslation();
+  const providers = onlineSearch.databaseProviders;
+  const options = optionsFromDescriptors(catalog.databaseConfigs, t);
+  const byId = new Map(catalog.databaseConfigs.map((d) => [d.provider, d]));
+  const update = (index: number, next: DatabaseProviderConfig) =>
+    setOnlineSearch({ ...onlineSearch, databaseProviders: providers.map((p, i) => (i === index ? next : p)) });
+  const remove = (index: number) =>
+    setOnlineSearch({ ...onlineSearch, databaseProviders: providers.filter((_, i) => i !== index) });
+  const add = (provider: string) =>
+    setOnlineSearch({ ...onlineSearch, databaseProviders: [...providers, createDatabaseProvider(provider, catalog)] });
+
+  return (
+    <ProviderGroup
+      title={t("settings.databaseProviderTitle")}
+      options={options}
+      existing={providers.map((p) => p.provider)}
+      onAdd={add}
+    >
+      <p className="text-xs text-muted">{t("settings.databaseProviderHint")}</p>
+      {providers.map((provider, index) => (
+        <ConfiguredProviderCard
+          key={`${provider.provider}-${index}`}
+          descriptor={byId.get(provider.provider)}
+          providerId={provider.provider}
+          enabled={provider.enabled !== false}
+          config={provider}
+          onEnabled={(enabled) => update(index, { ...provider, enabled })}
+          onRemove={() => remove(index)}
+          onChangeField={(name, value) => update(index, setDatabaseField(provider, name, value))}
+        />
+      ))}
     </ProviderGroup>
   );
 }

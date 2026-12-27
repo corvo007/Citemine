@@ -14,6 +14,7 @@ import type {
   StatusStep,
 } from "@/Types/Query";
 import type {
+  DatabaseProviderConfig,
   DownloadProviderConfig,
   FullTextGlobalConfig,
   FullTextProviderConfig,
@@ -65,6 +66,7 @@ export type {
 
 export type {
   CorpusOverview,
+  DatabaseProviderConfig,
   DeepResearchConfig,
   DownloadProviderConfig,
   EmbeddingConfig,

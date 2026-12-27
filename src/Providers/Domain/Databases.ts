@@ -13,7 +13,7 @@ import {
   type DatabaseSource,
   type DatabaseSourceInfo,
 } from "@/Types/Database";
-import { getDatabaseProvider, listDatabaseProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
+import { getDatabaseProvider, listActiveDatabaseProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { recordProviderAttempt } from "@/Lib/Telemetry/Telemetry";
 import { isUpstreamParseError, wrapUpstreamParseError } from "./DatabaseShared";
 
@@ -55,7 +55,7 @@ const CROSS_SOURCE_GUIDE = [
 export function getDatabaseSourceGuide(): string {
   return [
     "SOURCE CAPABILITIES AND QUERY INPUTS",
-    ...listDatabaseProviders().map((provider) => provider.guide),
+    ...listActiveDatabaseProviders().map((provider) => provider.guide),
     ...COVERAGE_GAPS,
     ...CROSS_SOURCE_GUIDE,
   ].join("\n");

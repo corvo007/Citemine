@@ -1,4 +1,5 @@
 import type {
+  DatabaseProviderConfig,
   DownloadProviderConfig,
   FullTextProviderConfig,
   LlmModelEntry,
@@ -73,6 +74,7 @@ export const DEFAULT_BUILTIN_PROVIDER_CATALOG: ProviderCatalog = {
   download: BUILTIN_DOWNLOAD_SCHEMAS.map((s) => extractProviderUiDescriptor(s, "builtin")),
   pdfSource: BUILTIN_PDF_SOURCE_SCHEMAS.map((s) => extractProviderUiDescriptor(s, "builtin")),
   fullText: BUILTIN_FULLTEXT_SCHEMAS.map((s) => extractProviderUiDescriptor(s, "builtin")),
+  databaseConfigs: [],
   reference: BUILTIN_REFERENCE_PROVIDERS.map((p) => ({
     provider: p.provider,
     title: p.title,
@@ -217,4 +219,19 @@ export function createOcrProvider(
     };
   }
   return builtinOcrProviderSchema.parse({ provider });
+}
+
+export function createDatabaseProvider(
+  provider: string,
+  catalog: ProviderCatalog = DEFAULT_BUILTIN_PROVIDER_CATALOG,
+): DatabaseProviderConfig {
+  const desc = catalog.databaseConfigs.find((d) => d.provider === provider);
+  if (desc != null) {
+    return {
+      ...desc.defaultConfig,
+      provider,
+      enabled: defaultBoolean(desc.defaultConfig, "enabled", true),
+    };
+  }
+  return { provider, enabled: true };
 }

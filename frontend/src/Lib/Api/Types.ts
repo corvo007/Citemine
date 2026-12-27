@@ -5,6 +5,7 @@ export type {
   CitationExportBody,
   CitationExportResponse,
   DatabaseDescriptor,
+  DatabaseProviderConfig,
   DeepResearchConfig,
   DiscoveredModel,
   DownloadProviderConfig,

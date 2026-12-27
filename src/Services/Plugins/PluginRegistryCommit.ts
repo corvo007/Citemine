@@ -22,7 +22,7 @@ import type { FullTextAdapter } from "@/Providers/FullText/Types";
 import type { ReferenceAdapter } from "@/Providers/References/Types";
 import type { ClaimedProviderIds, StagedPluginArtifacts } from "@/Services/Plugins/PluginSdk";
 import { recordPluginSecretFields } from "@/Services/Settings";
-import { setDynamicDatabaseSources, type DatabaseSourceInfo } from "@/Types/Database";
+import { setDynamicDatabaseSources, type RegisteredPluginDatabaseSource } from "@/Types/Database";
 import type { PluginManifest, PluginRegisteredProviders } from "@/Types/Plugins";
 import {
   BUILTIN_PDF_SOURCE_SCHEMAS,
@@ -123,8 +123,9 @@ export function commitActiveSlotsToRegistries(
   const downloadSchemas: RegisteredPluginSchemaEntry[] = [];
   const pdfSourceSchemas: RegisteredPluginSchemaEntry[] = [];
   const fullTextSchemas: RegisteredPluginSchemaEntry[] = [];
+  const databaseSchemas: RegisteredPluginSchemaEntry[] = [];
   const referenceEntries: RegisteredPluginReferenceEntry[] = [];
-  const databaseInfos: Array<{ source: string; pluginId: string; info: DatabaseSourceInfo }> = [];
+  const databaseInfos: RegisteredPluginDatabaseSource[] = [];
   const mergedSecretFields: Record<string, Set<string>> = {};
 
   for (const slot of activeSlots.values()) {
@@ -147,6 +148,7 @@ export function commitActiveSlotsToRegistries(
     downloadSchemas.push(...slot.artifacts.downloadSchemas);
     pdfSourceSchemas.push(...slot.artifacts.pdfSourceSchemas);
     fullTextSchemas.push(...slot.artifacts.fullTextSchemas);
+    databaseSchemas.push(...slot.artifacts.databaseSchemas);
     referenceEntries.push(...slot.artifacts.referenceEntries);
     databaseInfos.push(...slot.artifacts.databaseInfos);
 
@@ -169,6 +171,7 @@ export function commitActiveSlotsToRegistries(
     download: downloadSchemas,
     pdfSource: pdfSourceSchemas,
     fullText: fullTextSchemas,
+    database: databaseSchemas,
     reference: referenceEntries,
   });
   setDynamicDatabaseSources(databaseInfos);

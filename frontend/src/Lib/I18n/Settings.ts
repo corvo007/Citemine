@@ -115,6 +115,8 @@ export const settingsStrings = {
     referenceTitle: "参考文献来源",
     referenceHint:
       "按顺序尝试获取论文参考文献及在线检索中的高被引扩展路径，复用对应搜索源的服务配置（密钥、代理、超时）。",
+    databaseProviderTitle: "领域数据库",
+    databaseProviderHint: "内置的 17 个公开领域数据库免配置直接可用；此处仅列出需要配置密钥或连接参数的领域库插件。",
     ocrProviderTitle: "OCR Provider",
     enableFullTextApi: "启用全文 API/HTML",
     fullTextFallbackPdf: "全文失败回退 PDF",
@@ -383,6 +385,9 @@ export const settingsStrings = {
     referenceTitle: "Reference Sources",
     referenceHint:
       "Tried in order: for a paper's references, and for the second ranking path of online search, by what the candidates cite. Each uses the settings (key, proxy, timeout) of the same service under Search Sources.",
+    databaseProviderTitle: "Domain Databases",
+    databaseProviderHint:
+      "The 17 built-in public domain databases work out of the box; configure domain database plugins requiring credentials or custom parameters here.",
     ocrProviderTitle: "OCR Providers",
     enableFullTextApi: "Enable full-text API/HTML",
     fullTextFallbackPdf: "Fall back to PDF on full-text failure",

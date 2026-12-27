@@ -99,6 +99,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     ],
     fullText: { enabled: true, fallbackToPdf: true },
     referenceProviders: DEFAULT_REFERENCE_PROVIDERS,
+    databaseProviders: [],
   },
 
   deepResearch: {

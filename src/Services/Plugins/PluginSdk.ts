@@ -16,11 +16,13 @@ import { classifyHtmlBytes } from "@/Lib/Acquisition/HtmlChallengeDetector";
 import { BadRequestError, ConflictError, ProviderError } from "@/Lib/Errors/ApiError";
 import { createNodeTlsClient, getActiveGlobalProxyUrl, hasCustomNodeCaBundle, http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
+import { ensureBaseFields, fullTextRuleRuntimeSchema, mergeAbortSignal } from "@/Lib/Plugins/PluginContract";
 import { invokeWithPluginHandle, type PluginRuntimeHandle } from "@/Lib/Plugins/PluginLoader";
 import {
   extractProviderUiDescriptor,
   flaggedFields,
   literalDiscriminator,
+  missingRequired,
   sanitizePluginSchemaMeta,
 } from "@/Lib/ProviderRouting/ProviderFields";
 import {
@@ -34,7 +36,8 @@ import {
 import { normalizeProxyUrlForImpit } from "@/Lib/Proxy";
 import type { FullTextAdapter, FullTextStrategyRule } from "@/Providers/FullText/Types";
 import type { ReferenceAdapter } from "@/Providers/References/Types";
-import { databaseResourceSchema, type DatabaseSourceInfo } from "@/Types/Database";
+import { getSettings } from "@/Services/Settings";
+import { databaseResourceSchema, type DatabaseSourceInfo, type RegisteredPluginDatabaseSource } from "@/Types/Database";
 import { PLUGIN_HOST_API_VERSION, pluginIdSchema, type PluginRegisteredProviders } from "@/Types/Plugins";
 import type { RegisteredPluginReferenceEntry, RegisteredPluginSchemaEntry } from "@/Types/ProviderSettings";
 import {
@@ -42,6 +45,7 @@ import {
   pluginUtilities,
   type ClaimedProviderIds,
   type PluginActivationContext,
+  type PluginDomainDatabaseSpec,
   type PluginDownloadAdapterSpec,
   type PluginFullTextAdapterSpec,
   type PluginLogger,
@@ -53,29 +57,6 @@ import {
 
 export { PLUGIN_SDK_MODULE, pluginUtilities };
 export type * from "./PluginSdkTypes";
-
-const fullTextRuleRuntimeSchema = z
-  .object({
-    domains: z.array(z.string().trim().min(1)).optional(),
-    doiPrefixes: z
-      .array(
-        z
-          .string()
-          .trim()
-          .regex(/^10\.\d{4,9}$/),
-      )
-      .optional(),
-    endpoint: z
-      .string()
-      .url()
-      .refine((u) => u.startsWith("https://") || u.startsWith("http://"), {
-        message: "FullText rule endpoint must use http:// or https://",
-      }),
-    priority: z.number().finite().optional(),
-  })
-  .refine((r) => (r.domains?.length ?? 0) > 0 || (r.doiPrefixes?.length ?? 0) > 0, {
-    message: "FullText strategy rule must specify at least one domain or doiPrefix",
-  });
 
 function createRateLimitedPluginLogger(pluginId: string): PluginLogger {
   let windowStart = Date.now();
@@ -108,23 +89,6 @@ function createRateLimitedPluginLogger(pluginId: string): PluginLogger {
   };
 }
 
-function ensureBaseFields(schema: z.ZodObject<z.ZodRawShape>, defaults: z.ZodRawShape): z.ZodObject<z.ZodRawShape> {
-  const shape = schema.shape;
-  const missingEntries = Object.entries(defaults).filter(([k]) => !(k in shape));
-  if (missingEntries.length === 0) return schema;
-  const prevMeta = z.globalRegistry.get(schema);
-  const extended = schema.extend(Object.fromEntries(missingEntries));
-  if (prevMeta != null) {
-    const cleaned = Object.fromEntries(Object.entries(prevMeta).filter(([k]) => k !== "id"));
-    if (Object.keys(cleaned).length > 0) z.globalRegistry.add(extended, cleaned);
-  }
-  return extended;
-}
-
-function mergeAbortSignal(a: AbortSignal | undefined, b: AbortSignal): AbortSignal {
-  return a != null ? AbortSignal.any([a, b]) : b;
-}
-
 export function createStagedPluginContext(
   pluginId: string,
   handle: PluginRuntimeHandle,
@@ -152,8 +116,9 @@ export function createStagedPluginContext(
   const downloadSchemas: RegisteredPluginSchemaEntry[] = [];
   const pdfSourceSchemas: RegisteredPluginSchemaEntry[] = [];
   const fullTextSchemas: RegisteredPluginSchemaEntry[] = [];
+  const databaseSchemas: RegisteredPluginSchemaEntry[] = [];
   const referenceEntries: RegisteredPluginReferenceEntry[] = [];
-  const databaseInfos: Array<{ source: string; pluginId: string; info: DatabaseSourceInfo }> = [];
+  const databaseInfos: RegisteredPluginDatabaseSource[] = [];
   const secretFieldsByProvider: Record<string, string[]> = {};
 
   const assertFunction = (fn: unknown, label: string): void => {
@@ -196,7 +161,7 @@ export function createStagedPluginContext(
   };
 
   const prepareSchema = (
-    category: "ocr" | "search" | "download" | "pdfSource" | "fullText",
+    category: "ocr" | "search" | "download" | "pdfSource" | "fullText" | "database",
     rawSchema: z.ZodObject<z.ZodRawShape>,
     baseDefaults: z.ZodRawShape,
     ownMap: ReadonlyMap<string, unknown>,
@@ -491,14 +456,13 @@ export function createStagedPluginContext(
       ocr.set(provider, entry);
       ocrSchemas.push({ provider, pluginId, schema });
     },
-    registerDomainDatabase(spec) {
+    registerDomainDatabase<C = Record<string, unknown>>(spec: PluginDomainDatabaseSpec<C>) {
       assertOpen();
       if (spec?.adapter == null || typeof spec.adapter !== "object") {
         throw new BadRequestError(`[Plugin:${pluginId}] registerDomainDatabase requires an adapter object`);
       }
       assertFunction(spec.adapter.search, "domain database adapter.search");
       assertFunction(spec.adapter.read, "domain database adapter.read");
-      assertIdAvailable("database", spec.source, database);
       if (!(spec.info.mentionPattern instanceof RegExp)) {
         throw new BadRequestError(`[Plugin:${pluginId}] Database "${spec.source}" mentionPattern must be a RegExp`);
       }
@@ -515,15 +479,64 @@ export function createStagedPluginContext(
         dataCursorIdPrefix: spec.info.dataCursorIdPrefix ?? null,
       };
       const guide = z.string().min(1).parse(spec.adapter.guide);
+
+      let resolveConfig: () => C = () => ({}) as C;
+      let isUsable: (() => boolean) | undefined;
+      if (spec.schema != null) {
+        if (!(spec.schema instanceof z.ZodObject)) {
+          throw new BadRequestError(`[Plugin:${pluginId}] database schema must be a z.object(...)`);
+        }
+        sanitizePluginSchemaMeta(spec.schema);
+        const schemaId = literalDiscriminator(spec.schema, "provider");
+        if (schemaId !== spec.source) {
+          throw new BadRequestError(
+            `[Plugin:${pluginId}] Database schema provider "${schemaId ?? ""}" must match source "${spec.source}"`,
+          );
+        }
+        const curMeta = spec.schema.meta() ?? {};
+        const titled =
+          typeof curMeta.title === "string" && curMeta.title.length > 0
+            ? spec.schema
+            : spec.schema.meta({ ...curMeta, title: info.displayName });
+        const { schema } = prepareSchema("database", titled, { enabled: z.boolean().default(true) }, database);
+        databaseSchemas.push({ provider: spec.source, pluginId, schema });
+        const readParsed = () => {
+          const saved = getSettings().onlineSearch.databaseProviders.find((p) => p.provider === spec.source);
+          return schema.parse(saved ?? { provider: spec.source });
+        };
+        isUsable = () => {
+          const parsed = readParsed();
+          return parsed["enabled"] !== false && missingRequired(schema, parsed).length === 0;
+        };
+        resolveConfig = () => {
+          const parsed = readParsed();
+          if (parsed["enabled"] === false) {
+            throw new BadRequestError(`Database "${info.displayName}" (${spec.source}) is disabled in Settings.`);
+          }
+          const missing = missingRequired(schema, parsed);
+          if (missing.length > 0) {
+            throw new BadRequestError(
+              `Database "${info.displayName}" (${spec.source}) requires configuration (${missing.join(", ")}) in Settings.`,
+            );
+          }
+          return parsed as C;
+        };
+      } else {
+        assertIdAvailable("database", spec.source, database);
+      }
+
       const wrapped: DatabaseAdapter = {
         guide,
         examples: spec.adapter.examples ?? [],
         ...(spec.adapter.impliedValues != null ? { impliedValues: spec.adapter.impliedValues } : {}),
-        search: (params, sig) => invokeWithPluginHandle(handle, sig, (s) => spec.adapter.search(params, s)),
-        read: (params, sig) => invokeWithPluginHandle(handle, sig, (s) => spec.adapter.read(params, s)),
+        ...(isUsable != null ? { isUsable } : {}),
+        search: (params, sig) =>
+          invokeWithPluginHandle(handle, sig, (s) => spec.adapter.search(params, s, resolveConfig())),
+        read: (params, sig) =>
+          invokeWithPluginHandle(handle, sig, (s) => spec.adapter.read(params, s, resolveConfig())),
       };
       database.set(spec.source, wrapped);
-      databaseInfos.push({ source: spec.source, pluginId, info });
+      databaseInfos.push({ source: spec.source, pluginId, info, ...(isUsable != null ? { isUsable } : {}) });
     },
   };
 
@@ -540,6 +553,7 @@ export function createStagedPluginContext(
     downloadSchemas,
     pdfSourceSchemas,
     fullTextSchemas,
+    databaseSchemas,
     referenceEntries,
     databaseInfos,
     secretFieldsByProvider,

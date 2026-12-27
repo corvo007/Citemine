@@ -173,6 +173,8 @@ export type DatabaseAdapter = {
   examples: readonly DatabaseExample[];
   /** Raw leaf values its formatter writes implicitly instead of copying (UniProt's default EXACT). */
   impliedValues?: readonly string[];
+  /** False when a schema-backed plugin database is disabled or missing required credentials in Settings. */
+  isUsable?: () => boolean;
 };
 
 export interface PluginProviderRegistrations {
@@ -499,6 +501,11 @@ export function listDatabaseProviders(): Array<DatabaseAdapter & { source: Datab
   return out;
 }
 
+/** Databases currently enabled and configured for live queries and guide advertising. */
+export function listActiveDatabaseProviders(): Array<DatabaseAdapter & { source: DatabaseSource }> {
+  return listDatabaseProviders().filter((adapter) => adapter.isUsable == null || adapter.isUsable());
+}
+
 // ── UI Catalog generation ──
 
 export function buildProviderCatalog(): ProviderCatalog {
@@ -518,6 +525,7 @@ export function buildProviderCatalog(): ProviderCatalog {
     download: buildCategory(BUILTIN_DOWNLOAD_SCHEMAS, dyn.download),
     pdfSource: buildCategory(BUILTIN_PDF_SOURCE_SCHEMAS, dyn.pdfSource),
     fullText: buildCategory(BUILTIN_FULLTEXT_SCHEMAS, dyn.fullText),
+    databaseConfigs: dyn.database.map((p) => extractProviderUiDescriptor(p.schema, "plugin", p.pluginId)),
     reference: getLiveReferenceProviders(),
     databases: listDatabaseSourceInfos().map((d) => ({
       source: d.source,

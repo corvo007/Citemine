@@ -75,6 +75,7 @@ function getSettingsSection(s: Record<string, unknown>, section: SettingsSection
         pdfSourceProviders: (s.onlineSearch as Record<string, unknown>)?.pdfSourceProviders,
         downloadProviders: (s.onlineSearch as Record<string, unknown>)?.downloadProviders,
         fullTextProviders: (s.onlineSearch as Record<string, unknown>)?.fullTextProviders,
+        databaseProviders: (s.onlineSearch as Record<string, unknown>)?.databaseProviders,
         fullText: (s.onlineSearch as Record<string, unknown>)?.fullText,
         referenceProviders: (s.onlineSearch as Record<string, unknown>)?.referenceProviders,
         journalQuality: s.journalQuality,

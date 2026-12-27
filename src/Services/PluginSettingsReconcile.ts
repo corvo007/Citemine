@@ -18,8 +18,10 @@ import {
 import { extractProxyPassword } from "@/Lib/Proxy";
 import { CREDENTIAL_KEY } from "@/Lib/Telemetry/Scrub";
 import {
+  databaseProviderSchema,
   downloadProviderSchema,
   fullTextProviderSchema,
+  getLiveDatabaseUnion,
   getLiveDownloadUnion,
   getLiveFullTextUnion,
   getLiveOcrUnion,
@@ -67,6 +69,7 @@ const rawSettingsEnvelopeSchema = z
         pdfSourceProviders: z.array(z.unknown()).optional(),
         downloadProviders: z.array(z.unknown()).optional(),
         fullTextProviders: z.array(z.unknown()).optional(),
+        databaseProviders: z.array(z.unknown()).optional(),
       })
       .loose()
       .optional(),
@@ -163,6 +166,15 @@ export function sanitizeStoredSettingsForRead(raw: unknown): unknown {
                   ),
                 }
               : {}),
+            ...(os.databaseProviders != null
+              ? {
+                  databaseProviders: quarantineIncompatibleProviderArray(
+                    os.databaseProviders,
+                    getLiveDatabaseUnion(),
+                    "database",
+                  ),
+                }
+              : {}),
           },
         }
       : {}),
@@ -189,6 +201,7 @@ export function disableMissingCredentials(rs: StoredSettings): void {
   for (const p of os.pdfSourceProviders) check(p, p.provider, providerSchema(getLivePdfSourceUnion(), p.provider));
   for (const p of os.fullTextProviders) check(p, p.provider, providerSchema(getLiveFullTextUnion(), p.provider));
   for (const p of os.downloadProviders) check(p, p.provider, providerSchema(getLiveDownloadUnion(), p.provider));
+  for (const p of os.databaseProviders) check(p, p.provider, providerSchema(getLiveDatabaseUnion(), p.provider));
 }
 
 export function reconcileProviders<T extends { provider: string; enabled: boolean }>(
@@ -271,6 +284,13 @@ export function reconcileFullSnapshotWithCurrent(incoming: StoredSettings, curre
         secretMap,
         "full-text",
       ),
+      databaseProviders: reconcileProviders(
+        incoming.onlineSearch.databaseProviders,
+        current.onlineSearch.databaseProviders,
+        getLiveDatabaseUnion(),
+        secretMap,
+        "database",
+      ),
       referenceProviders: reconcileReferenceProviders(
         incoming.onlineSearch.referenceProviders,
         current.onlineSearch.referenceProviders,
@@ -337,6 +357,15 @@ export function copyCredentials(current: StoredSettings, target: StoredSettings)
       p,
       was.downloadProviders.find((c) => c.provider === p.provider),
       (v) => downloadProviderSchema.parse(v),
+      sidecar[p.provider],
+    ),
+  );
+  os.databaseProviders = os.databaseProviders.map((p) =>
+    keepSecrets(
+      getLiveDatabaseUnion(),
+      p,
+      was.databaseProviders.find((c) => c.provider === p.provider),
+      (v) => databaseProviderSchema.parse(v),
       sidecar[p.provider],
     ),
   );
@@ -407,6 +436,7 @@ export function extractConfiguredSecretsFromRaw(raw: unknown): string[] {
   collectRawProviderSecrets(data.onlineSearch?.pdfSourceProviders, getLivePdfSourceUnion(), sidecar, out);
   collectRawProviderSecrets(data.onlineSearch?.downloadProviders, getLiveDownloadUnion(), sidecar, out);
   collectRawProviderSecrets(data.onlineSearch?.fullTextProviders, getLiveFullTextUnion(), sidecar, out);
+  collectRawProviderSecrets(data.onlineSearch?.databaseProviders, getLiveDatabaseUnion(), sidecar, out);
 
   return out.filter((v) => v.length > 0);
 }
@@ -421,6 +451,7 @@ export function buildPurgedPluginSettings(
     pdfSource: readonly string[];
     fullText: readonly string[];
     reference: readonly string[];
+    databases?: readonly string[];
   },
 ): StoredSettings | null {
   const ocrSet = new Set(providers.ocr);
@@ -429,12 +460,14 @@ export function buildPurgedPluginSettings(
   const pdfSet = new Set(providers.pdfSource);
   const ftSet = new Set(providers.fullText);
   const refSet = new Set(providers.reference);
+  const dbSet = new Set(providers.databases ?? []);
   const allIds = new Set([
     ...providers.ocr,
     ...providers.search,
     ...providers.download,
     ...providers.pdfSource,
     ...providers.fullText,
+    ...(providers.databases ?? []),
   ]);
   if (allIds.size === 0 && refSet.size === 0) return null;
 
@@ -463,6 +496,7 @@ export function buildPurgedPluginSettings(
           : [{ provider: "fetch" as const, enabled: false, timeoutMs: 30000 }],
       pdfSourceProviders: os.pdfSourceProviders.filter((p) => !pdfSet.has(p.provider)),
       fullTextProviders: os.fullTextProviders.filter((p) => !ftSet.has(p.provider)),
+      databaseProviders: os.databaseProviders.filter((p) => !dbSet.has(p.provider)),
       referenceProviders: os.referenceProviders.filter((p) => !refSet.has(p.provider)),
     },
     pluginSecretFields: nextSidecar,

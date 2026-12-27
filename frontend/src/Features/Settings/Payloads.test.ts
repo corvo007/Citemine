@@ -31,6 +31,7 @@ describe("settings payload builders", () => {
       fullTextProviders: [
         { provider: "html_scraper", enabled: true, timeoutMs: 30000 },
       ],
+      databaseProviders: [{ provider: "drugbank_pro", enabled: true, apiKey: "db-key" }],
       fullText: { enabled: true, fallbackToPdf: true },
       referenceProviders: [{ provider: "openalex", enabled: true }],
     };
@@ -53,6 +54,7 @@ describe("settings payload builders", () => {
       pdfSourceProviders: onlineSearch.pdfSourceProviders,
       downloadProviders: onlineSearch.downloadProviders,
       fullTextProviders: onlineSearch.fullTextProviders,
+      databaseProviders: onlineSearch.databaseProviders,
       fullText: onlineSearch.fullText,
       referenceProviders: onlineSearch.referenceProviders,
       contactEmail: "lab@example.com",

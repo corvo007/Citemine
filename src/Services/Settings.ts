@@ -33,6 +33,7 @@ import { zoteroConfigSchema } from "@/Types/Zotero";
 import {
   type BuiltinSearchProviderConfig,
   type SearchProviderConfig,
+  getLiveDatabaseUnion,
   getLiveDownloadUnion,
   getLiveFullTextUnion,
   getLiveOcrUnion,
@@ -341,6 +342,16 @@ export function saveSearch(body: SearchBody): SearchBody {
     online.referenceProviders,
     current.onlineSearch.referenceProviders,
   );
+  const reconciledDatabase =
+    online.databaseProviders != null
+      ? reconcileProviders(
+          online.databaseProviders,
+          current.onlineSearch.databaseProviders,
+          getLiveDatabaseUnion(),
+          secretMap,
+          "database",
+        )
+      : current.onlineSearch.databaseProviders;
   const patch = Object.fromEntries(Object.entries(online).filter(([_, v]) => v != null));
   const next = storedSettingsSchema.parse({
     ...current,
@@ -351,6 +362,7 @@ export function saveSearch(body: SearchBody): SearchBody {
       pdfSourceProviders: reconciledPdfSource,
       downloadProviders: reconciledDownload,
       fullTextProviders: reconciledFullText,
+      databaseProviders: reconciledDatabase,
       referenceProviders: reconciledReference,
     },
     pluginSecretFields: secretMap,
@@ -489,6 +501,7 @@ export function purgePluginProvidersFromSettings(providers: {
   pdfSource: readonly string[];
   fullText: readonly string[];
   reference: readonly string[];
+  databases?: readonly string[];
 }): void {
   const { stored: current, version } = getStoredWithVersion();
   const next = buildPurgedPluginSettings(current, providers);

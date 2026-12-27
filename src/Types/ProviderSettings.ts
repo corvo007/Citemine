@@ -301,6 +301,7 @@ export interface DynamicProviderSchemaState {
   download: readonly RegisteredPluginSchemaEntry[];
   pdfSource: readonly RegisteredPluginSchemaEntry[];
   fullText: readonly RegisteredPluginSchemaEntry[];
+  database: readonly RegisteredPluginSchemaEntry[];
   reference: readonly RegisteredPluginReferenceEntry[];
 }
 
@@ -310,6 +311,7 @@ const emptyDynamicState: DynamicProviderSchemaState = {
   download: [],
   pdfSource: [],
   fullText: [],
+  database: [],
   reference: [],
 };
 
@@ -344,6 +346,7 @@ let liveSearchUnion = buildDiscriminated(BUILTIN_SEARCH_SCHEMAS, []);
 let liveDownloadUnion = buildDiscriminated(BUILTIN_DOWNLOAD_SCHEMAS, []);
 let livePdfSourceUnion = buildDiscriminated(BUILTIN_PDF_SOURCE_SCHEMAS, []);
 let liveFullTextUnion = buildDiscriminated(BUILTIN_FULLTEXT_SCHEMAS, []);
+let liveDatabaseUnion: { readonly options: readonly z.ZodObject<z.ZodRawShape>[] } = { options: [] };
 
 /** Atomically swap all plugin provider schemas and rebuild live discriminated unions. */
 export function setDynamicProviderSchemas(next: DynamicProviderSchemaState): number {
@@ -352,6 +355,7 @@ export function setDynamicProviderSchemas(next: DynamicProviderSchemaState): num
   const nextDownload = buildDiscriminated(BUILTIN_DOWNLOAD_SCHEMAS, next.download);
   const nextPdfSource = buildDiscriminated(BUILTIN_PDF_SOURCE_SCHEMAS, next.pdfSource);
   const nextFullText = buildDiscriminated(BUILTIN_FULLTEXT_SCHEMAS, next.fullText);
+  const nextDatabase = { options: next.database.map((p) => p.schema) };
 
   dynamicSchemas = next;
   liveOcrUnion = nextOcr;
@@ -359,6 +363,7 @@ export function setDynamicProviderSchemas(next: DynamicProviderSchemaState): num
   liveDownloadUnion = nextDownload;
   livePdfSourceUnion = nextPdfSource;
   liveFullTextUnion = nextFullText;
+  liveDatabaseUnion = nextDatabase;
   schemaRegistryVersion++;
   for (const clear of providerSchemaInvalidators) clear();
   return schemaRegistryVersion;
@@ -377,6 +382,7 @@ export const getLiveSearchUnion = () => liveSearchUnion;
 export const getLiveDownloadUnion = () => liveDownloadUnion;
 export const getLivePdfSourceUnion = () => livePdfSourceUnion;
 export const getLiveFullTextUnion = () => liveFullTextUnion;
+export const getLiveDatabaseUnion = () => liveDatabaseUnion;
 
 export function getLiveSearchProviderIds(): [string, ...string[]] {
   const ids = liveSearchUnion.options.map((o) => literalProviderOf(o));
@@ -439,6 +445,7 @@ const baseDynamicFullTextSchema = z
     timeoutMs: z.number().int().positive().default(30000),
   })
   .loose();
+const baseDynamicDatabaseSchema = z.object({ provider: z.string().min(1), enabled: z.boolean().default(true) }).loose();
 
 function createTolerantProviderSchema<T>(
   getUnion: () => ReturnType<typeof buildDiscriminated>,
@@ -468,6 +475,7 @@ export type SearchProviderConfig = BuiltinSearchProviderConfig | z.infer<typeof 
 export type DownloadProviderConfig = BuiltinDownloadProviderConfig | z.infer<typeof baseDynamicDownloadSchema>;
 export type PdfSourceProviderConfig = BuiltinPdfSourceProviderConfig | z.infer<typeof baseDynamicPdfSourceSchema>;
 export type FullTextProviderConfig = BuiltinFullTextProviderConfig | z.infer<typeof baseDynamicFullTextSchema>;
+export type DatabaseProviderConfig = z.infer<typeof baseDynamicDatabaseSchema>;
 
 export const ocrProviderSchema: z.ZodType<OcrProviderConfig> = createTolerantProviderSchema(
   getLiveOcrUnion,
@@ -493,6 +501,28 @@ export const fullTextProviderSchema: z.ZodType<FullTextProviderConfig> = createT
   getLiveFullTextUnion,
   baseDynamicFullTextSchema,
   (known) => baseDynamicFullTextSchema.extend({ provider: unknownTag(known) }),
+);
+export const databaseProviderSchema: z.ZodType<DatabaseProviderConfig> = createDynamicSchema(
+  getSchemaRegistryVersion,
+  (): z.ZodType<DatabaseProviderConfig> => {
+    const opts = getLiveDatabaseUnion().options;
+    const known = new Set(opts.map((o) => literalProviderOf(o)));
+    const fallback = baseDynamicDatabaseSchema.extend({ provider: unknownTag(known) });
+    const [first] = opts;
+    if (first == null) return fallback;
+    if (opts.length === 1) {
+      return z.union([
+        first.transform((val): DatabaseProviderConfig => baseDynamicDatabaseSchema.parse(val)),
+        fallback,
+      ]);
+    }
+    const disc = z.discriminatedUnion(
+      "provider",
+      opts as [z.ZodObject<z.ZodRawShape>, z.ZodObject<z.ZodRawShape>, ...z.ZodObject<z.ZodRawShape>[]],
+    );
+    return z.union([disc.transform((val): DatabaseProviderConfig => baseDynamicDatabaseSchema.parse(val)), fallback]);
+  },
+  onProviderSchemaInvalidate,
 );
 
 /** OCR config: all supported providers listed, disabled ones (enabled=false) auto-skipped */
@@ -536,6 +566,7 @@ export const onlineSearchConfigSchema = z.object({
   ]),
   fullText: fullTextGlobalConfigSchema.default({ enabled: true, fallbackToPdf: true }),
   referenceProviders: z.array(referenceProviderSchema).default(DEFAULT_REFERENCE_PROVIDERS),
+  databaseProviders: z.array(databaseProviderSchema).default([]),
 });
 export type OnlineSearchConfig = z.infer<typeof onlineSearchConfigSchema>;
 

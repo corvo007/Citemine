@@ -150,6 +150,8 @@ export interface RegisteredPluginDatabaseSource {
   source: string;
   info: DatabaseSourceInfo;
   pluginId: string;
+  /** False when a schema-backed plugin database is disabled or missing required credentials in Settings. */
+  isUsable?: () => boolean;
 }
 
 let dynamicDatabaseSources: readonly RegisteredPluginDatabaseSource[] = [];
@@ -196,6 +198,30 @@ export function listDatabaseSourceInfos(): Array<{
       origin: "plugin" as const,
       pluginId: e.pluginId,
     })),
+  ];
+}
+
+/** Built-in databases plus active plugin databases that are enabled and have all required credentials configured. */
+export function listActiveDatabaseSourceInfos(): Array<{
+  source: string;
+  info: DatabaseSourceInfo;
+  origin: "builtin" | "plugin";
+  pluginId?: string;
+}> {
+  return [
+    ...builtinDatabaseSourceSchema.options.map((source) => ({
+      source,
+      info: BUILTIN_DATABASE_SOURCES[source],
+      origin: "builtin" as const,
+    })),
+    ...dynamicDatabaseSources
+      .filter((e) => e.isUsable == null || e.isUsable())
+      .map((e) => ({
+        source: e.source,
+        info: e.info,
+        origin: "plugin" as const,
+        pluginId: e.pluginId,
+      })),
   ];
 }
 

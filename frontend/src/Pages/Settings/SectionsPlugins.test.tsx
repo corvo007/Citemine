@@ -58,6 +58,30 @@ describe("SearchSection dynamic providerCatalog & tombstones", () => {
           ],
         },
       ],
+      databaseConfigs: [
+        {
+          provider: "drugbank_pro",
+          title: "DrugBank Commercial",
+          publishers: null,
+          origin: "plugin",
+          pluginId: "drugbank-plugin",
+          defaultConfig: {
+            provider: "drugbank_pro",
+            enabled: true,
+            apiKey: "",
+          },
+          fields: [
+            {
+              name: "apiKey",
+              kind: "string",
+              defaultValue: "",
+              secret: true,
+              required: true,
+              label: "DrugBank API Key",
+            },
+          ],
+        },
+      ],
     };
 
     const onlineSearch: OnlineSearchConfig = {
@@ -73,6 +97,13 @@ describe("SearchSection dynamic providerCatalog & tombstones", () => {
       pdfSourceProviders: [],
       downloadProviders: [],
       fullTextProviders: [],
+      databaseProviders: [
+        {
+          provider: "drugbank_pro",
+          enabled: true,
+          apiKey: "db-secret-999",
+        },
+      ],
       referenceProviders: [],
       searchProviders: [
         {
@@ -107,6 +138,10 @@ describe("SearchSection dynamic providerCatalog & tombstones", () => {
     const secretInput = screen.getByLabelText("BioSearch Secret Token");
     expect(secretInput).toHaveAttribute("type", "password");
     expect(secretInput).toHaveValue("top-secret");
+
+    const dbSecretInput = screen.getByLabelText("DrugBank API Key");
+    expect(dbSecretInput).toHaveAttribute("type", "password");
+    expect(dbSecretInput).toHaveValue("db-secret-999");
 
     // Unloaded plugin entry renders as a read-only tombstone without exposing secret fields
     const tombstone = screen.getByTestId("unloaded-provider-ghost_unloaded_provider");

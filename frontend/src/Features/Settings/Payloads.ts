@@ -19,6 +19,7 @@ export function buildSearchBody(
     pdfSourceProviders: onlineSearch.pdfSourceProviders,
     downloadProviders: onlineSearch.downloadProviders,
     fullTextProviders: onlineSearch.fullTextProviders,
+    databaseProviders: onlineSearch.databaseProviders,
     fullText: onlineSearch.fullText,
     referenceProviders: onlineSearch.referenceProviders,
     maxResults: onlineSearch.maxResults,

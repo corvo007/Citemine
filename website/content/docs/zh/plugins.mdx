@@ -25,7 +25,7 @@ description: 在不重启服务的前提下导入、管理与开发自定义检�
     按插件注册的能力类别启用对应数据源：
     - **搜索源、参考文献、PDF 来源、下载器、全文提取**：前往 **设置 → 在线检索**，在对应列表中填写所需密钥或参数，勾选启用并点击 **保存**。
     - **在线 OCR**：前往 **设置 → 入库与提取**，配置服务参数后切换启用并点击 **保存**。
-    - **领域库**：插件激活后自动加入领域数据库目录，Deep Research、命令行 `citemine domain` 与 MCP 工具（`database_guide`、`search_database`、`get_database_record`）可立即调用。
+    - **领域库**：免配置的领域库插件激活后自动加入目录；声明了配置 Schema（如商业库 API Key 或自建接口地址）的领域库插件，可在 **设置 → 在线检索 → 领域数据库** 中添加并保存凭证，随后即可在 Deep Research、命令行 `citemine domain` 与 MCP 工具（`database_guide`、`search_database`、`get_database_record`）中调用。
   </Step>
   <Step>
     **确认结果**：返回 **设置 → 插件**，确认插件卡片状态为 **运行中** 并列出 **已注册能力**；随后前往 **设置 → 健康检查** 点击 **运行**（或发起一次在线快搜），核对新增数据源响应正常。
@@ -82,7 +82,7 @@ inst-repo/
 | `ctx.registerDownload(spec)` | 下载器 | 下载 PDF 字节流；宿主自动校验 `%PDF-` 文件头、拦截 HTML 验证页并完成原子落盘 |
 | `ctx.registerFullText(spec)` | 全文提取 | 按域名或 DOI 前缀规则从出版商结构化接口（XML / HTML / JSON）提取章节全文 |
 | `ctx.registerOcr(spec)` | 在线 OCR | 将 PDF 字节流发送至外部 HTTP 解析服务并返回文本与表格区域（本地版面与表格模型仍由内置引擎运行） |
-| `ctx.registerDomainDatabase(spec)` | 领域库 | 注册临床、监管或分子数据库（含检索指南 `guide`、`search` 与 `read`），自动接入 Deep Research 与 MCP |
+| `ctx.registerDomainDatabase(spec)` | 领域库 | 注册临床、监管或分子数据库（含检索指南 `guide`、`search`、`read` 及可选配置 `schema`），自动接入 Deep Research 与 MCP |
 
 ### 配置表单与密钥声明
 

@@ -4,6 +4,7 @@ import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { deepResearchConfigSchema } from "@/Types/DeepResearch";
 import { presetNameSchema } from "@/Types/Preset";
 import {
+  databaseProviderSchema,
   searchProviderSchema,
   pdfSourceProviderSchema,
   downloadProviderSchema,
@@ -294,6 +295,7 @@ export const searchBodySchema = z.object({
   pdfSourceProviders: z.array(pdfSourceProviderSchema),
   downloadProviders: z.array(downloadProviderSchema),
   fullTextProviders: z.array(fullTextProviderSchema),
+  databaseProviders: z.array(databaseProviderSchema).optional(),
   fullText: fullTextGlobalConfigSchema,
   referenceProviders: z.array(referenceProviderSchema),
   /** Online search global params (optional — omit to keep current values) */

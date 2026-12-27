@@ -1,4 +1,4 @@
-import { listDatabaseSourceInfos, type DatabaseSource } from "@/Types/Database";
+import { listActiveDatabaseSourceInfos, type DatabaseSource } from "@/Types/Database";
 
 export interface RequestedDomainEvidence {
   clinicalTrials: boolean;
@@ -26,7 +26,7 @@ export function detectRequestedDomainEvidence(question: string): RequestedDomain
       /\bFAERS\b|\bFDA adverse event reporting system\b|(?<![\w-])spontaneous(?: adverse[- ]event)? reports?\b/iu.test(
         question,
       ),
-    databases: listDatabaseSourceInfos()
+    databases: listActiveDatabaseSourceInfos()
       .filter(({ info }) => info.mentionPattern.test(question))
       .map(({ source }) => source),
   };

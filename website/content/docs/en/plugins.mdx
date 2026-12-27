@@ -25,7 +25,7 @@ Beyond the 24 built-in academic and domain sources, CiteMine loads runtime Provi
     Enable the contributed source in its corresponding settings section:
     - **Search, References, PDF Source, Download, FullText**: open **Settings → Online Search**, enter any required credentials or endpoints, enable the source, and click **Save**.
     - **Online OCR**: open **Settings → Ingestion & extraction**, fill in the service fields, enable the provider, and click **Save**.
-    - **Domain DB**: active domain database plugins register into the catalog automatically and become immediately callable from Deep Research, `citemine domain` on the CLI, and MCP (`database_guide`, `search_database`, `get_database_record`).
+    - **Domain DB**: zero-config domain database plugins become available automatically upon activation; plugins that declare a settings `schema` (such as a commercial database API key or internal endpoint) can be added and configured under **Settings → Online Search → Domain Databases**, after which they become callable from Deep Research, `citemine domain` on the CLI, and MCP (`database_guide`, `search_database`, `get_database_record`).
   </Step>
   <Step>
     **Confirm it works**: return to **Settings → Plugins** and verify the plugin card shows **Active** alongside its **Contributed providers** badges. Run **Settings → Health Check** (or start an online Quick Search) to verify responses from the new source.
@@ -82,7 +82,7 @@ Inside `definePlugin(async (ctx) => { ... })`, a plugin can register one or mult
 | `ctx.registerDownload(spec)` | Download | Fetch PDF bytes; the host verifies `%PDF-` headers, rejects HTML challenge pages, and writes atomically |
 | `ctx.registerFullText(spec)` | FullText | Match publisher domains or DOI prefixes and extract structured article sections from XML, HTML, or JSON APIs |
 | `ctx.registerOcr(spec)` | Online OCR | Send PDF bytes to a remote HTTP parsing endpoint and return text and table regions (local layout and table models always run natively) |
-| `ctx.registerDomainDatabase(spec)` | Domain DB | Contribute a clinical, regulatory, or scientific database (`guide`, `search`, `read`) to Deep Research, CLI, and MCP |
+| `ctx.registerDomainDatabase(spec)` | Domain DB | Contribute a clinical, regulatory, or scientific database (`guide`, `search`, `read`, plus optional `schema` for credentials) to Deep Research, CLI, and MCP |
 
 ### Settings schema and credential metadata
 

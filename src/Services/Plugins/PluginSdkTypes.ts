@@ -63,6 +63,7 @@ import type {
   DatabaseRecord,
   DatabaseSearch,
   DatabaseSourceInfo,
+  RegisteredPluginDatabaseSource,
 } from "@/Types/Database";
 import type { PLUGIN_HOST_API_VERSION, PluginRegisteredProviders } from "@/Types/Plugins";
 import type { RegisteredPluginReferenceEntry, RegisteredPluginSchemaEntry } from "@/Types/ProviderSettings";
@@ -164,8 +165,10 @@ export interface PluginOcrAdapterSpec<C = Record<string, unknown>> {
   };
 }
 
-export interface PluginDomainDatabaseSpec {
+export interface PluginDomainDatabaseSpec<C = Record<string, unknown>> {
   source: string;
+  /** Optional settings schema (`provider: z.literal("<source>")`) for databases requiring user configuration. */
+  schema?: z.ZodObject<z.ZodRawShape>;
   info: {
     displayName: string;
     category: "clinical_regulatory" | "scientific";
@@ -178,8 +181,8 @@ export interface PluginDomainDatabaseSpec {
     guide: string;
     examples?: readonly DatabaseExample[];
     impliedValues?: readonly string[];
-    search(params: DatabaseSearch, signal: AbortSignal): Promise<DatabasePage>;
-    read(params: DatabaseRead, signal: AbortSignal): Promise<DatabaseRecord>;
+    search(params: DatabaseSearch, signal: AbortSignal, config: C): Promise<DatabasePage>;
+    read(params: DatabaseRead, signal: AbortSignal, config: C): Promise<DatabaseRecord>;
   };
 }
 
@@ -243,7 +246,10 @@ export interface PluginActivationContext {
   registerDownload<C = Record<string, unknown>>(spec: PluginDownloadAdapterSpec<C>): void;
   registerFullText<C = Record<string, unknown>>(spec: PluginFullTextAdapterSpec<C>): void;
   registerOcr<C = Record<string, unknown>>(spec: PluginOcrAdapterSpec<C>): void;
-  registerDomainDatabase(spec: PluginDomainDatabaseSpec): void;
+  registerDomainDatabase<S extends z.ZodObject<z.ZodRawShape>>(
+    spec: PluginDomainDatabaseSpec<z.infer<S>> & { schema: S },
+  ): void;
+  registerDomainDatabase<C = Record<string, unknown>>(spec: PluginDomainDatabaseSpec<C>): void;
 }
 
 export const PLUGIN_SDK_MODULE = Object.freeze({
@@ -282,8 +288,9 @@ export interface StagedPluginArtifacts {
   readonly downloadSchemas: RegisteredPluginSchemaEntry[];
   readonly pdfSourceSchemas: RegisteredPluginSchemaEntry[];
   readonly fullTextSchemas: RegisteredPluginSchemaEntry[];
+  readonly databaseSchemas: RegisteredPluginSchemaEntry[];
   readonly referenceEntries: RegisteredPluginReferenceEntry[];
-  readonly databaseInfos: Array<{ source: string; pluginId: string; info: DatabaseSourceInfo }>;
+  readonly databaseInfos: RegisteredPluginDatabaseSource[];
   readonly secretFieldsByProvider: Record<string, string[]>;
   toRegisteredSummary(): PluginRegisteredProviders;
 }

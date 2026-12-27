@@ -60,6 +60,7 @@ export const providerCatalogSchema = z.object({
   download: z.array(providerUiDescriptorSchema),
   pdfSource: z.array(providerUiDescriptorSchema),
   fullText: z.array(providerUiDescriptorSchema),
+  databaseConfigs: z.array(providerUiDescriptorSchema).default([]),
   reference: z.array(referenceProviderDescriptorSchema),
   databases: z.array(databaseDescriptorSchema),
 });
